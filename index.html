@@ -497,6 +497,7 @@
         </div>
         <div class="flex gap-2">
           <button onclick="submitVerifyCode()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">Verify Email &amp; Enter</button>
+          <button onclick="resendVerification()" class="px-3 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-semibold">Resend</button>
           <button onclick="switchAuthTab('login')" class="px-3 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-semibold">Back</button>
         </div>
       </div>
@@ -7003,10 +7004,28 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
     let heartbeatTimer = null;
     let lastAdminUsersList = [];
 
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCxUXaR9OFAIj4mYim4FnAbKvUIQdRrEI0",
+      authDomain: "earnings-hub-vj01-e18eb.firebaseapp.com",
+      projectId: "earnings-hub-vj01-e18eb",
+      storageBucket: "earnings-hub-vj01-e18eb.firebasestorage.app",
+      messagingSenderId: "232192685696",
+      appId: "1:232192685696:web:3cc69b63e476ea85479865",
+      measurementId: "G-TM57WLMRNN"
+    };
+
     function getCloudCfg() {
       try {
-        return JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}');
-      } catch (e) { return {}; }
+        const saved = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}');
+        return {
+          adminEmail: saved.adminEmail || 'chauhanvj@gmail.com',
+          googleClientId: saved.googleClientId || '',
+          adminPasskey: saved.adminPasskey || '',
+          firebase: (saved.firebase && saved.firebase.apiKey) ? saved.firebase : DEFAULT_FIREBASE_CONFIG
+        };
+      } catch (e) {
+        return { adminEmail: 'chauhanvj@gmail.com', firebase: DEFAULT_FIREBASE_CONFIG };
+      }
     }
 
     function initFirebaseIfConfigured() {
@@ -7059,11 +7078,11 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
 
       const backendBadge = document.getElementById('auth-backend-badge');
       if (backendBadge) {
-        if (localEngineOnline) {
-          backendBadge.textContent = 'Local Auth & SQLite DB Ready';
-          backendBadge.className = 'font-bold text-emerald-400';
-        } else if (firebaseAuth) {
+        if (firebaseAuth) {
           backendBadge.textContent = 'Firebase Cloud Auth & Firestore Ready';
+          backendBadge.className = 'font-bold text-emerald-400';
+        } else if (localEngineOnline) {
+          backendBadge.textContent = 'Local Auth & SQLite DB Ready';
           backendBadge.className = 'font-bold text-sky-400';
         } else {
           backendBadge.textContent = 'Setup Cloud Config or Start Local Server';
@@ -7106,8 +7125,9 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
         firebaseAuth.onAuthStateChanged(async fbUser => {
           if (fbUser) {
             await fbUser.reload().catch(() => {});
-            const isGmail = fbUser.providerData.some(p => p.providerId === 'google.com') || (fbUser.email || '').endsWith('@gmail.com');
-            if (!fbUser.emailVerified && !isGmail) {
+            const isGoogleOAuth = fbUser.providerData.some(p => p.providerId === 'google.com');
+            const isGmail = isGoogleOAuth || (fbUser.email || '').toLowerCase().endsWith('@gmail.com');
+            if (!fbUser.emailVerified && !isGoogleOAuth) {
               pendingVerifyEmail = fbUser.email || '';
               showVerifyPanel('Verification link sent to your email. Click the link in your inbox, then click "Verify Email & Enter".', false);
               openAuthModal();
@@ -7121,15 +7141,18 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
                 const ref = firebaseDb.collection('dashboard_users').doc(fbUser.uid);
                 const snap = await ref.get();
                 if (snap.exists) totSec = snap.data().totalSeconds || 0;
-                await ref.set({
+                const payload = {
                   email: fbUser.email,
                   name: fbUser.displayName || fbUser.email.split('@')[0],
                   provider: isGmail ? 'gmail' : 'email',
                   emailVerified: true,
                   isAdmin: isAdm,
                   lastLoginAt: firebase.firestore.FieldValue.serverTimestamp(),
+                  lastActiveAt: firebase.firestore.FieldValue.serverTimestamp(),
                   sessionCount: firebase.firestore.FieldValue.increment(1)
-                }, { merge: true });
+                };
+                if (!snap.exists) payload.totalSeconds = 0;
+                await ref.set(payload, { merge: true });
               } catch (e) {}
             }
             currentUser = {
@@ -7261,6 +7284,30 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
         return;
       }
 
+      if (firebaseAuth) {
+        try {
+          if (authTab === 'register') {
+            const cred = await firebaseAuth.createUserWithEmailAndPassword(email, password);
+            if (name) await cred.user.updateProfile({ displayName: name });
+            await cred.user.sendEmailVerification();
+            pendingVerifyEmail = email;
+            showVerifyPanel(`Verification link sent to ${email}. Check your inbox/spam, click the verification link, then click "Verify Email & Enter".`, false);
+          } else {
+            const cred = await firebaseAuth.signInWithEmailAndPassword(email, password);
+            await cred.user.reload();
+            if (!cred.user.emailVerified) {
+              await cred.user.sendEmailVerification();
+              pendingVerifyEmail = email;
+              showVerifyPanel(`Email ${email} is not yet verified. A verification link was sent to your inbox — click it, then click "Verify Email & Enter".`, false);
+            }
+          }
+          return;
+        } catch (err) {
+          showAuthError(err.message);
+          return;
+        }
+      }
+
       if (localEngineOnline) {
         const endpoint = authTab === 'register' ? '/auth/register' : '/auth/login';
         try {
@@ -7295,34 +7342,36 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
         }
       }
 
-      if (firebaseAuth) {
+      showAuthError('No Auth Backend connected. Start ScreenerWatcher\\start_live_server.bat OR add Firebase Config in Owner Setup below.');
+    }
+
+    async function resendVerification() {
+      document.getElementById('auth-error-box').classList.add('hidden');
+      if (firebaseAuth && firebaseAuth.currentUser) {
         try {
-          if (authTab === 'register') {
-            const cred = await firebaseAuth.createUserWithEmailAndPassword(email, password);
-            if (name) await cred.user.updateProfile({ displayName: name });
-            await cred.user.sendEmailVerification();
-            pendingVerifyEmail = email;
-            showVerifyPanel(`Verification email sent to ${email}. Please click the link inside your inbox, then click "Verify Email & Enter".`, false);
-          } else {
-            const cred = await firebaseAuth.signInWithEmailAndPassword(email, password);
-            if (!cred.user.emailVerified) {
-              await cred.user.sendEmailVerification();
-              pendingVerifyEmail = email;
-              showVerifyPanel(`Email ${email} is not yet verified. A verification link was sent to your inbox — click it, then verify below.`, false);
-            }
-          }
-          return;
+          await firebaseAuth.currentUser.sendEmailVerification();
+          showVerifyPanel(`Verification link re-sent to ${firebaseAuth.currentUser.email}. Check Spam/Inbox, click the link, then click "Verify Email & Enter".`, false);
         } catch (err) {
           showAuthError(err.message);
-          return;
         }
+      } else if (localEngineOnline && pendingVerifyEmail) {
+        switchAuthTab('register');
+        showAuthError('Please re-submit registration to generate a fresh verification code.');
       }
-
-      showAuthError('No Auth Backend connected. Start ScreenerWatcher\\start_live_server.bat OR add Firebase Config in Owner Setup below.');
     }
 
     async function submitVerifyCode() {
       document.getElementById('auth-error-box').classList.add('hidden');
+      if (firebaseAuth && firebaseAuth.currentUser) {
+        await firebaseAuth.currentUser.reload();
+        if (!firebaseAuth.currentUser.emailVerified) {
+          showAuthError('Email link not clicked yet. Please check your Gmail/inbox (and Spam folder) and click the verification link first.');
+          return;
+        }
+        window.location.reload();
+        return;
+      }
+
       if (localEngineOnline) {
         const code = document.getElementById('authOtpInput').value.trim();
         if (!code) { showAuthError('Enter the 6-digit verification code.'); return; }
@@ -7344,15 +7393,6 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
           showAuthError(err.message);
           return;
         }
-      }
-
-      if (firebaseAuth && firebaseAuth.currentUser) {
-        await firebaseAuth.currentUser.reload();
-        if (!firebaseAuth.currentUser.emailVerified) {
-          showAuthError('Email link not clicked yet. Please check your Gmail/inbox and click the verification link first.');
-          return;
-        }
-        window.location.reload();
       }
     }
 
@@ -7411,7 +7451,16 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
       const tm = document.getElementById('user-pill-time');
       if (tm) tm.textContent = formatSecs(currentUser.total_seconds);
 
-      if (localEngineOnline) {
+      if (currentUser.mode === 'firebase' && firebaseDb && currentUser.uid) {
+        try {
+          const upd = {
+            totalSeconds: firebase.firestore.FieldValue.increment(deltaSecs),
+            lastActiveAt: firebase.firestore.FieldValue.serverTimestamp()
+          };
+          if (stockTicker) upd.lastStock = String(stockTicker).slice(0, 32);
+          await firebaseDb.collection('dashboard_users').doc(currentUser.uid).set(upd, { merge: true });
+        } catch (e) {}
+      } else if (localEngineOnline) {
         const tok = localStorage.getItem(AUTH_TOKEN_KEY);
         if (tok) {
           try {
@@ -7426,15 +7475,6 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
             }
           } catch (e) {}
         }
-      } else if (currentUser.mode === 'firebase' && firebaseDb && currentUser.uid) {
-        try {
-          const upd = {
-            totalSeconds: firebase.firestore.FieldValue.increment(deltaSecs),
-            lastActiveAt: firebase.firestore.FieldValue.serverTimestamp()
-          };
-          if (stockTicker) upd.lastStock = stockTicker;
-          await firebaseDb.collection('dashboard_users').doc(currentUser.uid).set(upd, { merge: true });
-        } catch (e) {}
       } else if (currentUser.mode === 'preview') {
         sessionStorage.setItem(PREVIEW_USER_KEY, JSON.stringify(currentUser));
       }
@@ -7470,28 +7510,7 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
       let users = [];
       let summary = { total_users: 0, verified_users: 0, active_now: 0, total_formatted: '0h 00m' };
 
-      if (localEngineOnline) {
-        try {
-          const tok = localStorage.getItem(AUTH_TOKEN_KEY) || '';
-          const r = await fetch(`${LOCAL_ENGINE_URL}/analytics/users`, {
-            headers: {
-              'Authorization': `Bearer ${tok}`,
-              'X-Admin-Passkey': cfg.adminPasskey || 'VCCA-ADMIN-2026'
-            }
-          });
-          const data = await r.json();
-          if (!r.ok || !data.ok) {
-            note.textContent = data.error || 'Could not load analytics.';
-            tbody.innerHTML = '';
-            return;
-          }
-          users = data.users || [];
-          summary = data.summary || summary;
-          note.textContent = 'Source: Local ScreenerWatcher SQLite Analytics Engine (real-time 15s active heartbeats).';
-        } catch (err) {
-          note.textContent = 'Error loading local analytics: ' + err.message;
-        }
-      } else if (firebaseDb) {
+      if (firebaseDb && (currentUser?.mode === 'firebase' || !localEngineOnline)) {
         try {
           const snap = await firebaseDb.collection('dashboard_users').get();
           const nowMs = Date.now();
@@ -7500,7 +7519,7 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
             const d = doc.data();
             const secs = Number(d.totalSeconds || 0);
             totSecs += secs;
-            const lastMs = d.lastActiveAt && d.lastActiveAt.toMillis ? d.lastActiveAt.toMillis() : 0;
+            const lastMs = d.lastActiveAt && d.lastActiveAt.toMillis ? d.lastActiveAt.toMillis() : (d.lastLoginAt && d.lastLoginAt.toMillis ? d.lastLoginAt.toMillis() : 0);
             const online = (nowMs - lastMs) <= 120000;
             if (online) summary.active_now += 1;
             if (d.emailVerified) summary.verified_users += 1;
@@ -7521,9 +7540,30 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
           users.sort((a, b) => b.total_seconds - a.total_seconds);
           summary.total_users = users.length;
           summary.total_formatted = formatSecs(totSecs);
-          note.textContent = 'Source: Cloud Firestore Global Multi-User Analytics.';
+          note.textContent = 'Source: Cloud Firestore Global Multi-User Analytics (earnings-hub-vj01-e18eb).';
         } catch (err) {
-          note.textContent = 'Firestore error (check Firestore security rules for admin read): ' + err.message;
+          note.textContent = 'Firestore read requires signing in as verified admin (' + (cfg.adminEmail || 'chauhanvj@gmail.com') + '): ' + err.message;
+        }
+      } else if (localEngineOnline) {
+        try {
+          const tok = localStorage.getItem(AUTH_TOKEN_KEY) || '';
+          const r = await fetch(`${LOCAL_ENGINE_URL}/analytics/users`, {
+            headers: {
+              'Authorization': `Bearer ${tok}`,
+              'X-Admin-Passkey': cfg.adminPasskey || 'VCCA-ADMIN-2026'
+            }
+          });
+          const data = await r.json();
+          if (!r.ok || !data.ok) {
+            note.textContent = data.error || 'Could not load analytics.';
+            tbody.innerHTML = '';
+            return;
+          }
+          users = data.users || [];
+          summary = data.summary || summary;
+          note.textContent = 'Source: Local ScreenerWatcher SQLite Analytics Engine (real-time 15s active heartbeats).';
+        } catch (err) {
+          note.textContent = 'Error loading local analytics: ' + err.message;
         }
       } else {
         note.textContent = 'Preview Mode: Start ScreenerWatcher\\start_live_server.bat or connect Firebase Config for live multi-user tracking.';
