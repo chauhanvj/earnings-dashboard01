@@ -79,10 +79,24 @@
   <!-- Filter & Search Controls -->
   <section class="max-w-[92rem] mx-auto mb-6 bg-slate-800/40 border border-slate-800 p-4 rounded-xl">
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-      <!-- Search Input -->
-      <div class="relative flex-1">
-        <svg class="w-4 h-4 absolute left-3.5 top-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-        <input type="text" id="searchInput" oninput="renderDashboard()" placeholder="Search 54 stocks by name, ticker, RPT/pledge/SEBI keyword, or MTF..." class="w-full bg-slate-900 border border-slate-700 text-white text-sm rounded-lg pl-10 pr-4 py-2 focus:outline-none focus:border-sky-500 transition">
+      <!-- Universal Stock Search & Live Indian Stock Analyzer -->
+      <div class="relative flex-1 min-w-[280px]">
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 absolute left-3.5 top-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            <input type="text" id="searchInput" oninput="handleSearchInput()" onkeydown="handleSearchKey(event)" autocomplete="off" placeholder="Search 54 stocks OR type ANY Indian stock (e.g. TCS, BEL, TRENT, SUZLON)..." class="w-full bg-slate-900 border border-slate-700 text-white text-sm rounded-lg pl-10 pr-4 py-2 focus:outline-none focus:border-sky-500 transition">
+            <div id="liveSuggestBox" class="hidden absolute left-0 right-0 top-11 z-40 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl max-h-64 overflow-y-auto divide-y divide-slate-800"></div>
+          </div>
+          <button onclick="triggerUniversalAnalyze()" id="btn-live-analyze" class="px-3.5 py-2 text-xs font-bold rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition whitespace-nowrap flex items-center gap-1.5 shadow">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+            Analyze Stock
+          </button>
+          <button onclick="openLiveSettings()" id="btn-engine-status" title="Configure Local Live Engine or Cloud Gemini API Key" class="px-2.5 py-2 text-[11px] font-semibold rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:border-sky-500 transition whitespace-nowrap flex items-center gap-1.5">
+            <span id="engine-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="engine-label">Live Setup</span>
+          </button>
+        </div>
+        <div id="liveStatusBanner" class="hidden mt-2 text-xs px-3 py-1.5 rounded-lg border"></div>
       </div>
 
       <!-- Sector Filter Tabs -->
@@ -154,11 +168,20 @@
       <!-- Dynamically populated -->
     </div>
 
-    <!-- Empty State -->
-    <div id="emptyState" class="hidden text-center py-16 bg-slate-900/40 rounded-xl border border-slate-800 mt-4">
-      <svg class="w-12 h-12 mx-auto text-slate-500 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-      <div class="text-slate-300 font-semibold text-base">No matching results found</div>
-      <div class="text-xs text-slate-500 mt-1">Try adjusting your search terms or sector filters.</div>
+    <!-- Empty State with Universal Live Lookup CTA -->
+    <div id="emptyState" class="hidden text-center py-12 px-4 bg-slate-900/50 rounded-xl border border-slate-800 mt-4">
+      <svg class="w-12 h-12 mx-auto text-sky-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+      <div class="text-slate-200 font-bold text-base" id="empty-title">No matching stock in the 54 pre-audited list</div>
+      <div class="text-xs text-slate-400 mt-1 max-w-lg mx-auto">Fetch live quarterly Revenue, PAT, EBITDA margin, Promoter/RPT Governance rating, and IndiaMTF % of Free Float for any NSE/BSE stock right on this page.</div>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
+        <button onclick="triggerUniversalAnalyze()" class="px-5 py-2.5 text-xs font-bold rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition shadow-lg flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+          <span id="empty-analyze-label">Analyze Stock Live</span>
+        </button>
+        <button onclick="openLiveSettings()" class="px-4 py-2.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+          Live Engine / API Settings
+        </button>
+      </div>
     </div>
   </main>
 
@@ -313,6 +336,51 @@
           Open Source PDF Filing
         </a>
         <button onclick="closeModal()" class="px-4 py-2 text-xs font-medium text-slate-400 hover:text-white transition">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE SEARCH SETTINGS & FALLBACK MODAL -->
+  <div id="liveSettingsModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-lg p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h3 class="text-lg font-black text-white">Universal Indian Stock Search Settings</h3>
+          <p class="text-xs text-slate-400">Analyze any of 5,000+ NSE/BSE stocks in the exact dashboard format</p>
+        </div>
+        <button onclick="closeLiveSettings()" class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800">✕</button>
+      </div>
+
+      <div class="space-y-4 my-4 text-xs">
+        <div class="p-3.5 rounded-lg bg-slate-800/60 border border-slate-700">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-emerald-400 uppercase">Mode 1: Local ScreenerWatcher Engine (Free / Zero Key)</span>
+            <span id="modal-local-status" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 text-slate-300">Checking...</span>
+          </div>
+          <p class="text-slate-300 leading-relaxed">Fetches live quarterly P&amp;L, Balance Sheet D/E, Promoter Holding/Pledge &amp; IndiaMTF Free Float on <code class="text-sky-400">http://127.0.0.1:8787</code> (works locally and on GitHub Pages).</p>
+          <div class="mt-2 bg-slate-950 p-2 rounded border border-slate-800 font-mono text-[11px] text-slate-300">
+            C:\Users\admin\Downloads\ScreenerWatcher\start_live_server.bat
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-lg bg-slate-800/60 border border-slate-700">
+          <div class="font-bold text-sky-400 uppercase mb-1">Mode 2: Cloud Gemini Search Key (Works Anywhere / Mobile)</div>
+          <p class="text-slate-300 mb-2">If the local PC engine isn't running, paste a Gemini API key (stored only in your browser's localStorage) to analyze any stock directly with Google Search grounding.</p>
+          <div class="flex gap-2">
+            <input type="password" id="geminiKeyInput" placeholder="Paste AIza... Gemini API Key (optional)" class="flex-1 bg-slate-950 border border-slate-700 text-white rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-sky-500">
+            <button onclick="saveGeminiKey()" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-lg transition">Save</button>
+          </div>
+          <div id="gemini-key-msg" class="text-[11px] text-emerald-400 mt-1.5 hidden">API key saved in browser localStorage.</div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+          <span class="text-slate-400">Custom searched stocks saved: <strong id="custom-count-label" class="text-white">0</strong></span>
+          <button onclick="clearCustomStocks()" class="px-3 py-1.5 rounded bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-500/30 font-semibold transition">Clear Custom Stocks</button>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button onclick="closeLiveSettings()" class="px-4 py-2 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-white">Done</button>
       </div>
     </div>
   </div>
@@ -5971,6 +6039,345 @@
       }
 ];
 
+    const BASE_COUNT = COMPANIES_DATA.length;
+    const CUSTOM_STORAGE_KEY = 'earnings_hub_custom_stocks_v1';
+    const GEMINI_KEY_STORAGE = 'earnings_hub_gemini_api_key';
+    const LOCAL_ENGINE_URL = 'http://127.0.0.1:8787';
+    let localEngineOnline = false;
+    let suggestTimer = null;
+
+    function loadCustomStocks() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
+        if (!raw) return;
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          arr.forEach(item => {
+            if (item && item.ticker && !COMPANIES_DATA.some(x => x.ticker === item.ticker)) {
+              item.isCustomLive = true;
+              COMPANIES_DATA.push(item);
+            }
+          });
+        }
+      } catch (e) {}
+      updateHeaderCounters();
+    }
+
+    function saveCustomStocks() {
+      try {
+        const customOnly = COMPANIES_DATA.filter(x => x.isCustomLive);
+        localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(customOnly));
+      } catch (e) {}
+      updateHeaderCounters();
+    }
+
+    function updateHeaderCounters() {
+      const total = COMPANIES_DATA.length;
+      const customCnt = COMPANIES_DATA.filter(x => x.isCustomLive).length;
+      const statEl = document.getElementById('stat-total');
+      if (statEl) statEl.textContent = String(total);
+      const customLabel = document.getElementById('custom-count-label');
+      if (customLabel) customLabel.textContent = String(customCnt);
+      document.querySelectorAll('.sector-btn').forEach(b => {
+        if (b.textContent.startsWith('All (')) {
+          b.textContent = `All (${total})`;
+        } else if (b.textContent.startsWith('Gov / RPT')) {
+          const gf = COMPANIES_DATA.filter(c => c.promoter_score <= 6.9).length;
+          b.textContent = `Gov / RPT Flags (${gf})`;
+        } else if (b.textContent.startsWith('MTF Tracked')) {
+          const mc = COMPANIES_DATA.filter(c => c.mtf_status === 'Listed').length;
+          b.textContent = `MTF Tracked (${mc})`;
+        }
+      });
+    }
+
+    async function checkLocalEngine() {
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 1800);
+        const resp = await fetch(`${LOCAL_ENGINE_URL}/health`, { signal: ctrl.signal });
+        clearTimeout(tid);
+        if (resp.ok) {
+          localEngineOnline = true;
+          updateEngineBadge();
+          return true;
+        }
+      } catch (e) {}
+      localEngineOnline = false;
+      updateEngineBadge();
+      return false;
+    }
+
+    function updateEngineBadge() {
+      const dot = document.getElementById('engine-dot');
+      const lbl = document.getElementById('engine-label');
+      const modalSt = document.getElementById('modal-local-status');
+      const hasGem = !!(localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+      if (localEngineOnline) {
+        if (dot) dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+        if (lbl) lbl.textContent = "Live Engine ON";
+        if (modalSt) { modalSt.textContent = "ONLINE (127.0.0.1:8787)"; modalSt.className = "px-2 py-0.5 rounded text-[10px] font-bold badge-green"; }
+      } else if (hasGem) {
+        if (dot) dot.className = "w-2 h-2 rounded-full bg-sky-400";
+        if (lbl) lbl.textContent = "Cloud AI ON";
+        if (modalSt) { modalSt.textContent = "OFFLINE (Using Cloud AI Key)"; modalSt.className = "px-2 py-0.5 rounded text-[10px] font-bold badge-blue"; }
+      } else {
+        if (dot) dot.className = "w-2 h-2 rounded-full bg-amber-400";
+        if (lbl) lbl.textContent = "Live Setup";
+        if (modalSt) { modalSt.textContent = "OFFLINE"; modalSt.className = "px-2 py-0.5 rounded text-[10px] font-bold badge-amber"; }
+      }
+    }
+
+    function showLiveStatus(msg, kind) {
+      const el = document.getElementById('liveStatusBanner');
+      if (!el) return;
+      el.classList.remove('hidden');
+      const cls = kind === 'err'
+        ? "mt-2 text-xs px-3 py-1.5 rounded-lg border bg-rose-950/50 border-rose-500/40 text-rose-300"
+        : (kind === 'ok'
+          ? "mt-2 text-xs px-3 py-1.5 rounded-lg border bg-emerald-950/40 border-emerald-500/30 text-emerald-300"
+          : "mt-2 text-xs px-3 py-1.5 rounded-lg border bg-sky-950/40 border-sky-500/30 text-sky-300");
+      el.className = cls;
+      el.textContent = msg;
+    }
+
+    function hideSuggestBox() {
+      const box = document.getElementById('liveSuggestBox');
+      if (box) box.classList.add('hidden');
+    }
+
+    function handleSearchInput() {
+      renderDashboard();
+      const q = document.getElementById('searchInput').value.trim();
+      const emptyBtnLbl = document.getElementById('empty-analyze-label');
+      const emptyTitle = document.getElementById('empty-title');
+      if (emptyBtnLbl) emptyBtnLbl.textContent = q ? `Analyze "${q}" Live` : 'Analyze Stock Live';
+      if (emptyTitle) emptyTitle.textContent = q ? `"${q}" is not in the 54 pre-audited stocks` : 'No matching results found';
+
+      clearTimeout(suggestTimer);
+      if (!localEngineOnline || q.length < 2) {
+        hideSuggestBox();
+        return;
+      }
+      suggestTimer = setTimeout(async () => {
+        try {
+          const resp = await fetch(`${LOCAL_ENGINE_URL}/suggest?q=${encodeURIComponent(q)}`);
+          if (!resp.ok) return;
+          const items = await resp.json();
+          const box = document.getElementById('liveSuggestBox');
+          if (!Array.isArray(items) || items.length === 0) { hideSuggestBox(); return; }
+          box.innerHTML = items.slice(0, 6).map(it => {
+            const safeName = (it.name || '').replace(/'/g, "\\'");
+            return `<button type="button" onclick="selectSuggestion('${safeName}')" class="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 flex items-center justify-between">
+              <span class="font-semibold">${it.name}</span>
+              <span class="text-[10px] text-sky-400 font-mono">Analyze &rarr;</span>
+            </button>`;
+          }).join('');
+          box.classList.remove('hidden');
+        } catch (e) { hideSuggestBox(); }
+      }, 220);
+    }
+
+    function selectSuggestion(name) {
+      document.getElementById('searchInput').value = name;
+      hideSuggestBox();
+      triggerUniversalAnalyze();
+    }
+
+    function handleSearchKey(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        hideSuggestBox();
+        const matches = getFilteredData();
+        if (matches.length === 1) {
+          openDetail(matches[0].ticker);
+        } else if (matches.length === 0) {
+          triggerUniversalAnalyze();
+        }
+      } else if (e.key === 'Escape') {
+        hideSuggestBox();
+      }
+    }
+
+    async function analyzeViaGemini(query, apiKey) {
+      const prompt = `Look up the Indian listed stock "${query}" (NSE/BSE) using Google Search, including https://www.screener.in and https://indiamtf.com.
+Return ONLY valid JSON (no markdown code fences) matching this exact schema with real numbers (never fabricate):
+{
+  "ticker": "NSE_OR_BSE_SYMBOL",
+  "name": "Full Company Name",
+  "sector": "Sector Name",
+  "score": 8.0,
+  "fin_score": 8.2,
+  "gov_penalty": 0.2,
+  "grade": "Grade A- (Summary Tag)",
+  "promoter_score": 8.5,
+  "promoter_grade": "A (Summary)",
+  "pledge_pct": "0.0%",
+  "rpt_tag": "0% Pledge · Concise RPT Note",
+  "promoter_note": "Detailed promoter holding %, pledge %, material RPTs vs revenue, and SEBI/audit findings.",
+  "say_to_do": 85.0,
+  "say_to_do_status": "Live Search Audit",
+  "revenue_q2": "₹100.00 Cr",
+  "revenue_yoy": "+10.0%",
+  "revenue_qoq": "+5.0%",
+  "revenue_h1": "₹200.00 Cr",
+  "pat_q2": "₹10.00 Cr",
+  "pat_yoy": "+15.0%",
+  "pat_qoq": "+8.0%",
+  "pat_h1": "₹20.00 Cr",
+  "ebitda_margin": "15.00%",
+  "margin_diff": "Expanded (+50 bps YoY)",
+  "filePath": "https://www.screener.in/company/TICKER/consolidated/",
+  "mtf_status": "Listed or Not Listed",
+  "mtf_indiamtf_ticker": "TICKER",
+  "mtf_current_cr": "₹0.0 Cr or Not Listed",
+  "mtf_current_num": 0.0,
+  "mtf_current_qty": "0 shares",
+  "mtf_current_date": "DD MMM YYYY",
+  "mtf_peak_cr": "₹0.0 Cr or —",
+  "mtf_peak_num": 0.0,
+  "mtf_peak_date": "DD MMM YYYY",
+  "mtf_float_pct": "0.00% or —",
+  "mtf_float_num": 0.0,
+  "free_float_pct": "0.0%",
+  "free_float_mcap": "₹0 Cr",
+  "mtf_benchmark_note": "IndiaMTF benchmark note",
+  "mtf_max_qty_note": "Peak shares details",
+  "pillars": {
+    "topline": { "score": 1.6, "max": 2.0, "label": "Topline growth summary" },
+    "bottomline": { "score": 1.6, "max": 2.0, "label": "Bottomline PAT summary" },
+    "margin": { "score": 1.6, "max": 2.0, "label": "Operating EBITDA margin summary" },
+    "solvency": { "score": 1.7, "max": 2.0, "label": "Debt-to-Equity and Balance sheet summary" },
+    "catalysts": { "score": 1.7, "max": 2.0, "label": "Guidance, ROE/ROCE, and expansion catalysts" }
+  },
+  "guidance_records": [
+    { "vector": "Latest Quarter Performance", "promise": "Growth & margin stability", "reported": "Latest quarter figures", "status": "ACHIEVED" }
+  ],
+  "forward_guidance": [
+    { "horizon": "Next Quarter", "stmt": "Key outlook & valuation snapshot" }
+  ],
+  "positives": ["Key positive 1", "Key positive 2"],
+  "watchouts": ["Key risk / governance watchout 1"]
+}`;
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }]
+        })
+      });
+      if (!resp.ok) {
+        const errTxt = await resp.text();
+        throw new Error(`Gemini API Error (${resp.status}): ${errTxt.slice(0, 140)}`);
+      }
+      const jsonResp = await resp.json();
+      const rawText = jsonResp?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n') || '';
+      const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+      const startB = cleaned.indexOf('{');
+      const endB = cleaned.lastIndexOf('}');
+      if (startB === -1 || endB === -1) throw new Error('Gemini did not return valid JSON.');
+      return JSON.parse(cleaned.slice(startB, endB + 1));
+    }
+
+    async function triggerUniversalAnalyze() {
+      const q = document.getElementById('searchInput').value.trim();
+      if (!q) {
+        showLiveStatus('Enter any Indian stock name or NSE/BSE ticker (e.g., TCS, BEL, TRENT, SUZLON) first.', 'err');
+        return;
+      }
+      hideSuggestBox();
+
+      // Check if exact ticker/name already in dashboard
+      const existing = COMPANIES_DATA.find(c => c.ticker.toLowerCase() === q.toLowerCase() || c.name.toLowerCase() === q.toLowerCase());
+      if (existing) {
+        showLiveStatus(`Found ${existing.name} (${existing.ticker}) in tracked dataset.`, 'ok');
+        openDetail(existing.ticker);
+        return;
+      }
+
+      const btn = document.getElementById('btn-live-analyze');
+      const prevBtnHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<span class="animate-pulse">Analyzing...</span>`;
+      showLiveStatus(`Fetching live quarterly P&L, Promoter/RPT Governance, and IndiaMTF book for "${q}"...`, 'info');
+
+      try {
+        let stock = null;
+        if (await checkLocalEngine()) {
+          const resp = await fetch(`${LOCAL_ENGINE_URL}/analyze?q=${encodeURIComponent(q)}`);
+          const payload = await resp.json();
+          if (!resp.ok || !payload.ok) {
+            throw new Error(payload.error || 'Local engine failed to resolve stock');
+          }
+          stock = payload.stock;
+        } else {
+          const apiKey = (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+          if (apiKey) {
+            stock = await analyzeViaGemini(q, apiKey);
+          } else {
+            showLiveStatus('Live Engine offline & no Cloud API key set. Start ScreenerWatcher\start_live_server.bat or paste a Gemini API key in Live Setup.', 'err');
+            openLiveSettings();
+            return;
+          }
+        }
+
+        if (!stock || !stock.ticker) throw new Error('Invalid stock payload returned.');
+        stock.isCustomLive = true;
+        // Replace existing custom stock with same ticker if any, else push
+        const idx = COMPANIES_DATA.findIndex(x => x.ticker === stock.ticker);
+        if (idx >= 0) {
+          COMPANIES_DATA[idx] = stock;
+        } else {
+          COMPANIES_DATA.push(stock);
+        }
+        saveCustomStocks();
+        currentSector = "ALL";
+        document.getElementById('searchInput').value = stock.ticker;
+        renderDashboard();
+        showLiveStatus(`Loaded live institutional report for ${stock.name} (${stock.ticker}) — Net Score ${Number(stock.score).toFixed(1)}/10, Promoter ${Number(stock.promoter_score).toFixed(1)}/10.`, 'ok');
+        openDetail(stock.ticker);
+      } catch (err) {
+        showLiveStatus(`Lookup failed: ${err.message}`, 'err');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = prevBtnHtml;
+      }
+    }
+
+    function openLiveSettings() {
+      checkLocalEngine();
+      const k = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+      document.getElementById('geminiKeyInput').value = k;
+      document.getElementById('gemini-key-msg').classList.add('hidden');
+      updateHeaderCounters();
+      document.getElementById('liveSettingsModal').classList.remove('hidden');
+    }
+
+    function closeLiveSettings() {
+      document.getElementById('liveSettingsModal').classList.add('hidden');
+    }
+
+    function saveGeminiKey() {
+      const val = document.getElementById('geminiKeyInput').value.trim();
+      if (val) {
+        localStorage.setItem(GEMINI_KEY_STORAGE, val);
+      } else {
+        localStorage.removeItem(GEMINI_KEY_STORAGE);
+      }
+      document.getElementById('gemini-key-msg').classList.remove('hidden');
+      updateEngineBadge();
+    }
+
+    function clearCustomStocks() {
+      localStorage.removeItem(CUSTOM_STORAGE_KEY);
+      for (let i = COMPANIES_DATA.length - 1; i >= 0; i--) {
+        if (COMPANIES_DATA[i].isCustomLive) COMPANIES_DATA.splice(i, 1);
+      }
+      updateHeaderCounters();
+      renderDashboard();
+    }
+
     let currentSector = "ALL";
     let currentView = "table";
 
@@ -6104,7 +6511,7 @@
             <td class="py-3 px-3">
               <div class="font-bold text-white text-[13px]">${c.name}</div>
               <div class="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
-                <span class="font-mono text-sky-400 bg-sky-500/10 px-1 py-0.2 rounded border border-sky-500/20">${c.ticker}</span>
+                <span class="font-mono text-sky-400 bg-sky-500/10 px-1 py-0.2 rounded border border-sky-500/20">${c.ticker}</span>${c.isCustomLive ? `<span class="font-mono text-[9px] text-purple-300 bg-purple-500/20 px-1 rounded border border-purple-500/30">LIVE</span>` : ``}
               </div>
             </td>
             <td class="py-3 px-3 text-slate-300 text-[11px]">${c.sector}</td>
@@ -6354,7 +6761,9 @@
 
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
+    loadCustomStocks();
     renderDashboard();
+    checkLocalEngine();
   </script>
 </body>
 </html>
