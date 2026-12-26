@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Master Earnings & Guidance Intelligence Dashboard</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     body {
       background-color: #0b1120;
@@ -21,9 +25,12 @@
     ::-webkit-scrollbar-track { background: #0f172a; }
     ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .table-touch { -webkit-overflow-scrolling: touch; }
   </style>
 </head>
-<body class="min-h-screen p-4 md:p-6 lg:p-8">
+<body class="min-h-screen p-3 sm:p-5 lg:p-8 overflow-x-hidden">
 
   <!-- Header Banner -->
   <header class="max-w-[92rem] mx-auto mb-8">
@@ -39,15 +46,36 @@
         <p class="text-sm text-slate-400 mt-1">Unified multi-factor financial + promoter/RPT governance scoring, IndiaMTF margin books (current &amp; all-time highs), and Say-to-Do verification across all 54 tracked companies.</p>
       </div>
 
-      <div class="flex items-center gap-2 self-start md:self-auto">
-        <button onclick="switchView('table')" id="btn-table" class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-sky-600 text-white transition flex items-center gap-1.5 shadow-md">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
-          Table View
+      <div class="flex flex-wrap items-center gap-2 self-stretch md:self-auto justify-between md:justify-end">
+        <!-- User Session Pill -->
+        <div id="user-pill" class="hidden flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <div class="max-w-[140px] sm:max-w-[200px] truncate">
+            <span id="user-pill-name" class="font-bold text-white"></span>
+            <span id="user-pill-time" class="text-[10px] text-sky-400 font-mono ml-1">0m</span>
+          </div>
+          <button onclick="openAdminAnalytics()" id="btn-admin-panel" class="hidden px-2 py-1 rounded bg-purple-600/30 hover:bg-purple-600/50 text-purple-300 border border-purple-500/40 font-bold text-[10px] transition whitespace-nowrap">
+            Admin Users
+          </button>
+          <button onclick="signOutUser()" title="Sign Out" class="px-2 py-1 rounded bg-slate-900 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 text-[10px] font-semibold transition">
+            Logout
+          </button>
+        </div>
+        <button onclick="openAuthModal()" id="btn-open-login" class="px-3 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-1.5 shadow">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+          Login / Verify
         </button>
-        <button onclick="switchView('cards')" id="btn-cards" class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center gap-1.5">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
-          Card Grid
-        </button>
+
+        <div class="flex items-center gap-1.5">
+          <button onclick="switchView('table')" id="btn-table" class="px-3 py-2 text-xs font-semibold rounded-lg bg-sky-600 text-white transition flex items-center gap-1.5 shadow-md">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+            <span class="hidden sm:inline">Table</span>
+          </button>
+          <button onclick="switchView('cards')" id="btn-cards" class="px-3 py-2 text-xs font-semibold rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+            <span class="hidden sm:inline">Cards</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -76,31 +104,51 @@
     </div>
   </header>
 
-  <!-- Filter & Search Controls -->
-  <section class="max-w-[92rem] mx-auto mb-6 bg-slate-800/40 border border-slate-800 p-4 rounded-xl">
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-      <!-- Universal Stock Search & Live Indian Stock Analyzer -->
-      <div class="relative flex-1 min-w-[280px]">
+  <!-- HERO FULL-WIDTH UNIVERSAL SEARCH + RESPONSIVE FILTERS -->
+  <section class="max-w-[92rem] mx-auto mb-6 space-y-3">
+    <!-- Row 1: Elevated Full-Width Universal Search Box -->
+    <div class="bg-slate-800/70 border border-slate-700/80 p-3.5 sm:p-5 rounded-2xl shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
         <div class="flex items-center gap-2">
-          <div class="relative flex-1">
-            <svg class="w-4 h-4 absolute left-3.5 top-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-            <input type="text" id="searchInput" oninput="handleSearchInput()" onkeydown="handleSearchKey(event)" autocomplete="off" placeholder="Search 54 stocks OR type ANY Indian stock (e.g. TCS, BEL, TRENT, SUZLON)..." class="w-full bg-slate-900 border border-slate-700 text-white text-sm rounded-lg pl-10 pr-4 py-2 focus:outline-none focus:border-sky-500 transition">
-            <div id="liveSuggestBox" class="hidden absolute left-0 right-0 top-11 z-40 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl max-h-64 overflow-y-auto divide-y divide-slate-800"></div>
-          </div>
-          <button onclick="triggerUniversalAnalyze()" id="btn-live-analyze" class="px-3.5 py-2 text-xs font-bold rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition whitespace-nowrap flex items-center gap-1.5 shadow">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-            Analyze Stock
-          </button>
-          <button onclick="openLiveSettings()" id="btn-engine-status" title="Configure Local Live Engine or Cloud Gemini API Key" class="px-2.5 py-2 text-[11px] font-semibold rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:border-sky-500 transition whitespace-nowrap flex items-center gap-1.5">
-            <span id="engine-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-            <span id="engine-label">Live Setup</span>
-          </button>
+          <span class="text-xs sm:text-sm font-extrabold text-white tracking-tight">Universal Indian Stock Search &amp; Live Audit</span>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">NSE / BSE &middot; 5,000+ Stocks</span>
         </div>
-        <div id="liveStatusBanner" class="hidden mt-2 text-xs px-3 py-1.5 rounded-lg border"></div>
+        <button onclick="openLiveSettings()" id="btn-engine-status" title="Configure Local Live Engine or Cloud Gemini API Key" class="self-start sm:self-auto px-3 py-1 text-[11px] font-semibold rounded-full bg-slate-900 border border-slate-700 text-slate-300 hover:border-sky-500 transition whitespace-nowrap inline-flex items-center gap-1.5">
+          <span id="engine-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="engine-label">Live Setup</span>
+        </button>
       </div>
 
+      <div class="flex flex-col sm:flex-row items-stretch gap-2.5">
+        <div class="relative flex-1">
+          <svg class="w-5 h-5 absolute left-3.5 top-3.5 text-sky-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          <input type="text" id="searchInput" oninput="handleSearchInput()" onkeydown="handleSearchKey(event)" autocomplete="off" placeholder="Search ANY Indian stock by name or ticker (e.g. TCS, BEL, TRENT, SUZLON, Vijay Solvex)..." class="w-full min-h-[48px] bg-slate-950/90 border-2 border-slate-700 focus:border-sky-500 text-white text-sm sm:text-base rounded-xl pl-11 pr-10 py-2.5 focus:outline-none transition shadow-inner">
+          <button type="button" id="btn-clear-search" onclick="clearSearchInput()" title="Clear search" class="hidden absolute right-3 top-3 w-6 h-6 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs flex items-center justify-center">✕</button>
+          <div id="liveSuggestBox" class="hidden absolute left-0 right-0 top-[54px] z-50 bg-slate-900 border border-sky-500/40 rounded-xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-slate-800"></div>
+        </div>
+        <button onclick="triggerUniversalAnalyze()" id="btn-live-analyze" class="min-h-[48px] px-6 py-2.5 text-sm font-bold rounded-xl bg-sky-600 hover:bg-sky-500 text-white transition whitespace-nowrap flex items-center justify-center gap-2 shadow-lg">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+          <span>Analyze Stock</span>
+        </button>
+      </div>
+
+      <!-- Quick Example Pills -->
+      <div class="flex flex-wrap items-center gap-1.5 mt-3 text-[11px]">
+        <span class="text-slate-400 mr-1">Try live lookup:</span>
+        <button type="button" onclick="quickSearchAnalyze('TCS')" class="px-2.5 py-1 rounded-md bg-slate-900/90 hover:bg-slate-700 text-sky-300 border border-slate-700/80 transition">TCS</button>
+        <button type="button" onclick="quickSearchAnalyze('RELIANCE')" class="px-2.5 py-1 rounded-md bg-slate-900/90 hover:bg-slate-700 text-sky-300 border border-slate-700/80 transition">RELIANCE</button>
+        <button type="button" onclick="quickSearchAnalyze('BEL')" class="px-2.5 py-1 rounded-md bg-slate-900/90 hover:bg-slate-700 text-sky-300 border border-slate-700/80 transition">BEL</button>
+        <button type="button" onclick="quickSearchAnalyze('TRENT')" class="px-2.5 py-1 rounded-md bg-slate-900/90 hover:bg-slate-700 text-sky-300 border border-slate-700/80 transition">TRENT</button>
+        <button type="button" onclick="quickSearchAnalyze('Vijay Solvex')" class="px-2.5 py-1 rounded-md bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-500/30 transition">Vijay Solvex (RPT Red Flag)</button>
+      </div>
+
+      <div id="liveStatusBanner" class="hidden mt-2.5 text-xs px-3.5 py-2 rounded-lg border"></div>
+    </div>
+
+    <!-- Row 2: Responsive Filter Pills & Sort Controls -->
+    <div class="bg-slate-800/40 border border-slate-800 p-3 sm:p-3.5 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3">
       <!-- Sector Filter Tabs -->
-      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 text-xs">
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 md:pb-0 text-xs w-full min-w-0 flex-1">
         <button onclick="setSectorFilter('ALL')" class="sector-btn px-3 py-1.5 rounded-lg font-medium bg-sky-600 text-white transition whitespace-nowrap">All (54)</button>
         <button onclick="setSectorFilter('GOV_FLAG')" class="sector-btn px-3 py-1.5 rounded-lg font-medium bg-rose-950/60 text-rose-300 border border-rose-500/30 hover:bg-rose-900/60 transition whitespace-nowrap">Gov / RPT Flags (14)</button>
         <button onclick="setSectorFilter('MTF_LISTED')" class="sector-btn px-3 py-1.5 rounded-lg font-medium bg-emerald-950/50 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-900/50 transition whitespace-nowrap">MTF Tracked (26)</button>
@@ -118,9 +166,9 @@
       </div>
 
       <!-- Sort Filter -->
-      <div class="flex items-center gap-2 self-end lg:self-auto">
+      <div class="flex items-center gap-2 w-full md:w-auto">
         <span class="text-xs text-slate-400 whitespace-nowrap">Sort:</span>
-        <select id="sortSelect" onchange="renderDashboard()" class="bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500">
+        <select id="sortSelect" onchange="renderDashboard()" class="w-full md:w-auto bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:border-sky-500">
           <option value="score_desc">Net Score (High to Low)</option>
           <option value="promoter_desc">Promoter Score (High to Low)</option>
           <option value="promoter_asc">Promoter Risk (Low to High)</option>
@@ -139,7 +187,7 @@
   <!-- Main View Container -->
   <main class="max-w-[92rem] mx-auto">
     <!-- TABLE VIEW -->
-    <div id="tableView" class="overflow-x-auto bg-slate-900/60 border border-slate-800 rounded-xl shadow-xl">
+    <div id="tableView" class="overflow-x-auto table-touch bg-slate-900/60 border border-slate-800 rounded-xl shadow-xl">
       <table class="w-full text-left text-xs text-slate-300 border-collapse">
         <thead class="bg-slate-800/80 text-slate-400 uppercase font-semibold text-[11px] tracking-wider border-b border-slate-700/80">
           <tr>
@@ -381,6 +429,162 @@
 
       <div class="flex justify-end">
         <button onclick="closeLiveSettings()" class="px-4 py-2 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-white">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- USER LOGIN & EMAIL VERIFICATION MODAL -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-5 sm:p-6 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Institutional Access</span>
+          <h3 class="text-lg font-black text-white">Sign In &amp; Verify Email</h3>
+        </div>
+        <button onclick="closeAuthModal()" id="btn-close-auth" class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800 text-xs">✕</button>
+      </div>
+
+      <div class="mt-3 flex items-center justify-between text-[11px] bg-slate-950/70 px-3 py-2 rounded-lg border border-slate-800">
+        <span class="text-slate-400">Auth Mode:</span>
+        <span id="auth-backend-badge" class="font-bold text-amber-400">Checking backend...</span>
+      </div>
+
+      <!-- Google / Gmail OAuth Button -->
+      <button onclick="signInWithGmail()" id="btn-gmail-signin" class="w-full mt-4 py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 shadow transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.9 9.1-9.3 0-.6-.1-1.1-.2-1.6H12z"/></svg>
+        <span>Continue with Google / Gmail</span>
+      </button>
+
+      <div class="flex items-center gap-3 my-4">
+        <div class="h-px bg-slate-800 flex-1"></div>
+        <span class="text-[11px] text-slate-500 uppercase font-semibold">or use Email &amp; Verification</span>
+        <div class="h-px bg-slate-800 flex-1"></div>
+      </div>
+
+      <!-- Tabs: Sign In / Create Account -->
+      <div class="grid grid-cols-2 gap-2 mb-4 text-xs">
+        <button onclick="switchAuthTab('login')" id="tab-auth-login" class="py-2 rounded-lg font-bold bg-sky-600 text-white">Sign In</button>
+        <button onclick="switchAuthTab('register')" id="tab-auth-register" class="py-2 rounded-lg font-bold bg-slate-800 text-slate-300">Create Account</button>
+      </div>
+
+      <!-- Form Inputs -->
+      <div id="auth-form-fields" class="space-y-3 text-xs">
+        <div id="auth-name-wrap" class="hidden">
+          <label class="block text-slate-400 mb-1">Full Name</label>
+          <input type="text" id="authName" placeholder="e.g. Rahul Sharma" class="w-full bg-slate-950 border border-slate-700 text-white rounded-lg px-3 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Gmail / Email Address</label>
+          <input type="email" id="authEmail" placeholder="name@gmail.com" class="w-full bg-slate-950 border border-slate-700 text-white rounded-lg px-3 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Password (min 6 chars)</label>
+          <input type="password" id="authPassword" placeholder="Enter password" class="w-full bg-slate-950 border border-slate-700 text-white rounded-lg px-3 py-2.5 focus:outline-none focus:border-sky-500">
+        </div>
+        <button onclick="submitEmailAuth()" id="btn-auth-submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm transition shadow">
+          Sign In
+        </button>
+      </div>
+
+      <!-- Email Verification Step -->
+      <div id="auth-verify-wrap" class="hidden space-y-3 text-xs">
+        <div class="p-3 rounded-lg bg-sky-950/40 border border-sky-500/30 text-sky-200 leading-relaxed" id="auth-verify-msg">
+          Enter the 6-digit verification code sent to your email address.
+        </div>
+        <div id="auth-otp-row">
+          <label class="block text-slate-400 mb-1">6-Digit Verification Code</label>
+          <input type="text" id="authOtpInput" maxlength="6" placeholder="e.g. 482910" class="w-full bg-slate-950 border border-slate-700 text-white text-center font-mono tracking-[0.35em] text-base rounded-lg px-3 py-2.5 focus:outline-none focus:border-emerald-500">
+        </div>
+        <div class="flex gap-2">
+          <button onclick="submitVerifyCode()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">Verify Email &amp; Enter</button>
+          <button onclick="switchAuthTab('login')" class="px-3 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-semibold">Back</button>
+        </div>
+      </div>
+
+      <div id="auth-error-box" class="hidden mt-3 p-2.5 rounded-lg bg-rose-950/60 border border-rose-500/40 text-rose-300 text-xs"></div>
+
+      <!-- Owner Cloud Setup & Admin Preview -->
+      <details class="mt-4 pt-3 border-t border-slate-800 text-xs">
+        <summary class="cursor-pointer text-slate-400 hover:text-slate-200 font-semibold">Owner Setup (Firebase Cloud Config / Admin Key)</summary>
+        <div class="mt-3 space-y-2.5">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Admin Email (sees Admin Users Analytics button)</label>
+            <input type="email" id="cfgAdminEmail" placeholder="chauhanvj@gmail.com" class="w-full bg-slate-950 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 text-xs">
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Firebase Config JSON (for global GitHub Pages Gmail/Email Auth + Hours DB)</label>
+            <textarea id="cfgFirebaseJson" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full bg-slate-950 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 font-mono text-[10px]"></textarea>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Google OAuth Client ID (optional for Local Engine Gmail Sign-In)</label>
+            <input type="text" id="cfgGoogleClientId" placeholder="xxxx.apps.googleusercontent.com" class="w-full bg-slate-950 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 text-xs">
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Local Admin Passkey (default: VCCA-ADMIN-2026)</label>
+            <input type="password" id="cfgAdminPasskey" placeholder="VCCA-ADMIN-2026" class="w-full bg-slate-950 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 text-xs">
+          </div>
+          <div class="flex gap-2">
+            <button onclick="saveCloudConfig()" class="flex-1 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">Save Cloud Config</button>
+            <button onclick="continueOwnerPreview()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold">Owner Preview</button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- ADMIN USAGE & HOURS ANALYTICS MODAL -->
+  <div id="adminModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-4xl p-5 sm:p-6 shadow-2xl my-auto max-h-[90vh] overflow-y-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-800">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-purple-400">Owner Telemetry Console</span>
+          <h3 class="text-lg sm:text-xl font-black text-white">User Usage Analytics &amp; Active Hours</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="loadAdminAnalytics()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">Refresh</button>
+          <button onclick="exportUsersCsv()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Export CSV</button>
+          <button onclick="closeAdminAnalytics()" class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800 text-xs">✕</button>
+        </div>
+      </div>
+
+      <!-- Summary KPIs -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-4">
+        <div class="bg-slate-800/60 border border-slate-700 rounded-xl p-3 text-center">
+          <div class="text-[10px] uppercase text-slate-400 font-bold">Total Users</div>
+          <div id="adm-total-users" class="text-2xl font-black text-white mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-800/60 border border-slate-700 rounded-xl p-3 text-center">
+          <div class="text-[10px] uppercase text-slate-400 font-bold">Verified Emails</div>
+          <div id="adm-verified-users" class="text-2xl font-black text-emerald-400 mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-800/60 border border-slate-700 rounded-xl p-3 text-center">
+          <div class="text-[10px] uppercase text-slate-400 font-bold">Online Right Now</div>
+          <div id="adm-online-users" class="text-2xl font-black text-sky-400 mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-800/60 border border-slate-700 rounded-xl p-3 text-center">
+          <div class="text-[10px] uppercase text-slate-400 font-bold">Cumulative Hours</div>
+          <div id="adm-total-hours" class="text-2xl font-black text-purple-400 mt-0.5">0h 00m</div>
+        </div>
+      </div>
+
+      <div id="adm-status-note" class="text-xs text-slate-400 mb-3"></div>
+
+      <!-- Users Table -->
+      <div class="overflow-x-auto table-touch border border-slate-800 rounded-xl">
+        <table class="w-full text-left text-xs text-slate-300">
+          <thead class="bg-slate-800 text-slate-400 uppercase text-[10px]">
+            <tr>
+              <th class="py-2.5 px-3">User</th>
+              <th class="py-2.5 px-3">Email ID</th>
+              <th class="py-2.5 px-3 text-center">Auth / Verified</th>
+              <th class="py-2.5 px-3 text-center">Sessions</th>
+              <th class="py-2.5 px-3 text-right">Usage Time (Hours)</th>
+              <th class="py-2.5 px-3 text-right">Last Active</th>
+              <th class="py-2.5 px-3 text-right">Last Stock</th>
+            </tr>
+          </thead>
+          <tbody id="adm-users-body" class="divide-y divide-slate-800"></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -6564,10 +6768,10 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
         const pStyle = getPromoterStyle(c.promoter_score);
 
         return `
-          <div class="bg-slate-800/40 border border-slate-700/60 rounded-xl p-5 hover:border-sky-500/50 transition flex flex-col justify-between shadow-lg">
+          <div class="bg-slate-800/40 border border-slate-700/60 rounded-xl p-4 sm:p-5 hover:border-sky-500/50 transition flex flex-col justify-between shadow-lg min-w-0">
             <div>
               <div class="flex items-start justify-between gap-2">
-                <div>
+                <div class="min-w-0 flex-1">
                   <span class="font-mono text-xs text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded border border-sky-500/20">${c.ticker}</span>
                   <h3 class="text-base font-black text-white mt-1.5 truncate">${c.name}</h3>
                   <div class="text-xs text-slate-400">${c.sector}</div>
@@ -6761,9 +6965,618 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
 
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
+        // --- MOBILE & HERO SEARCH HELPERS ---
+    function clearSearchInput() {
+      const inp = document.getElementById('searchInput');
+      if (inp) { inp.value = ''; inp.focus(); }
+      hideSuggestBox();
+      handleSearchInput();
+    }
+
+    function quickSearchAnalyze(term) {
+      const inp = document.getElementById('searchInput');
+      if (inp) inp.value = term;
+      hideSuggestBox();
+      handleSearchInput();
+      triggerUniversalAnalyze();
+    }
+
+    // Wrap handleSearchInput to toggle Clear (X) button visibility cleanly
+    const _origHandleSearch = handleSearchInput;
+    handleSearchInput = function() {
+      const inp = document.getElementById('searchInput');
+      const clr = document.getElementById('btn-clear-search');
+      if (clr && inp) clr.classList.toggle('hidden', !inp.value.trim());
+      _origHandleSearch();
+    };
+
+    // --- USER AUTHENTICATION, EMAIL VERIFICATION & USAGE HOURS TRACKING ---
+    const AUTH_TOKEN_KEY = 'earnings_hub_auth_token_v1';
+    const CLOUD_CFG_KEY = 'earnings_hub_cloud_cfg_v1';
+    const PREVIEW_USER_KEY = 'earnings_hub_preview_user_v1';
+    let currentUser = null;
+    let authTab = 'login';
+    let pendingVerifyEmail = '';
+    let firebaseApp = null;
+    let firebaseAuth = null;
+    let firebaseDb = null;
+    let heartbeatTimer = null;
+    let lastAdminUsersList = [];
+
+    function getCloudCfg() {
+      try {
+        return JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}');
+      } catch (e) { return {}; }
+    }
+
+    function initFirebaseIfConfigured() {
+      const cfg = getCloudCfg();
+      if (cfg.firebase && cfg.firebase.apiKey && typeof firebase !== 'undefined') {
+        try {
+          if (!firebase.apps.length) {
+            firebaseApp = firebase.initializeApp(cfg.firebase);
+          } else {
+            firebaseApp = firebase.app();
+          }
+          firebaseAuth = firebase.auth();
+          firebaseDb = firebase.firestore();
+          return true;
+        } catch (e) {
+          console.warn('Firebase init error:', e);
+        }
+      }
+      return false;
+    }
+
+    function formatSecs(secs) {
+      secs = Math.max(0, Math.floor(Number(secs || 0)));
+      const h = Math.floor(secs / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+    }
+
+    function updateAuthUI() {
+      const pill = document.getElementById('user-pill');
+      const loginBtn = document.getElementById('btn-open-login');
+      const adminBtn = document.getElementById('btn-admin-panel');
+      const cfg = getCloudCfg();
+      const adminEmail = (cfg.adminEmail || 'chauhanvj@gmail.com').toLowerCase();
+
+      if (currentUser) {
+        if (pill) pill.classList.remove('hidden');
+        if (loginBtn) loginBtn.classList.add('hidden');
+        const nm = document.getElementById('user-pill-name');
+        const tm = document.getElementById('user-pill-time');
+        if (nm) nm.textContent = currentUser.name || currentUser.email;
+        if (tm) tm.textContent = formatSecs(currentUser.total_seconds || 0);
+        const isAdmin = Boolean(currentUser.is_admin || (currentUser.email && currentUser.email.toLowerCase() === adminEmail));
+        if (adminBtn) adminBtn.classList.toggle('hidden', !isAdmin);
+      } else {
+        if (pill) pill.classList.add('hidden');
+        if (loginBtn) loginBtn.classList.remove('hidden');
+        if (adminBtn) adminBtn.classList.add('hidden');
+      }
+
+      const backendBadge = document.getElementById('auth-backend-badge');
+      if (backendBadge) {
+        if (localEngineOnline) {
+          backendBadge.textContent = 'Local Auth & SQLite DB Ready';
+          backendBadge.className = 'font-bold text-emerald-400';
+        } else if (firebaseAuth) {
+          backendBadge.textContent = 'Firebase Cloud Auth & Firestore Ready';
+          backendBadge.className = 'font-bold text-sky-400';
+        } else {
+          backendBadge.textContent = 'Setup Cloud Config or Start Local Server';
+          backendBadge.className = 'font-bold text-amber-400';
+        }
+      }
+    }
+
+    async function initAuthSystem() {
+      initFirebaseIfConfigured();
+      const cfg = getCloudCfg();
+      document.getElementById('cfgAdminEmail').value = cfg.adminEmail || 'chauhanvj@gmail.com';
+      if (cfg.firebase) document.getElementById('cfgFirebaseJson').value = JSON.stringify(cfg.firebase);
+      if (cfg.googleClientId) document.getElementById('cfgGoogleClientId').value = cfg.googleClientId;
+      if (cfg.adminPasskey) document.getElementById('cfgAdminPasskey').value = cfg.adminPasskey;
+
+      // 1. Check Local Engine Session
+      if (localEngineOnline) {
+        const tok = localStorage.getItem(AUTH_TOKEN_KEY);
+        if (tok) {
+          try {
+            const resp = await fetch(`${LOCAL_ENGINE_URL}/auth/me`, {
+              headers: { 'Authorization': `Bearer ${tok}` }
+            });
+            if (resp.ok) {
+              const p = await resp.json();
+              if (p.ok && p.user) {
+                currentUser = p.user;
+                updateAuthUI();
+                startHeartbeat();
+                return;
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
+      // 2. Check Firebase Session if configured
+      if (firebaseAuth) {
+        firebaseAuth.onAuthStateChanged(async fbUser => {
+          if (fbUser) {
+            await fbUser.reload().catch(() => {});
+            const isGmail = fbUser.providerData.some(p => p.providerId === 'google.com') || (fbUser.email || '').endsWith('@gmail.com');
+            if (!fbUser.emailVerified && !isGmail) {
+              pendingVerifyEmail = fbUser.email || '';
+              showVerifyPanel('Verification link sent to your email. Click the link in your inbox, then click "Verify Email & Enter".', false);
+              openAuthModal();
+              return;
+            }
+            const cfg2 = getCloudCfg();
+            const isAdm = (fbUser.email || '').toLowerCase() === (cfg2.adminEmail || 'chauhanvj@gmail.com').toLowerCase();
+            let totSec = 0;
+            if (firebaseDb) {
+              try {
+                const ref = firebaseDb.collection('dashboard_users').doc(fbUser.uid);
+                const snap = await ref.get();
+                if (snap.exists) totSec = snap.data().totalSeconds || 0;
+                await ref.set({
+                  email: fbUser.email,
+                  name: fbUser.displayName || fbUser.email.split('@')[0],
+                  provider: isGmail ? 'gmail' : 'email',
+                  emailVerified: true,
+                  isAdmin: isAdm,
+                  lastLoginAt: firebase.firestore.FieldValue.serverTimestamp(),
+                  sessionCount: firebase.firestore.FieldValue.increment(1)
+                }, { merge: true });
+              } catch (e) {}
+            }
+            currentUser = {
+              uid: fbUser.uid,
+              email: fbUser.email,
+              name: fbUser.displayName || fbUser.email.split('@')[0],
+              auth_provider: isGmail ? 'gmail' : 'email',
+              verified: true,
+              is_admin: isAdm,
+              total_seconds: totSec,
+              mode: 'firebase'
+            };
+            closeAuthModal();
+            updateAuthUI();
+            startHeartbeat();
+          }
+        });
+      }
+
+      // 3. Fallback preview user if explicitly entered earlier
+      try {
+        const prevRaw = sessionStorage.getItem(PREVIEW_USER_KEY);
+        if (prevRaw && !currentUser) {
+          currentUser = JSON.parse(prevRaw);
+          updateAuthUI();
+          startHeartbeat();
+          return;
+        }
+      } catch (e) {}
+
+      updateAuthUI();
+      // Show login gate if neither local nor firebase user is signed in yet
+      if (!currentUser && (localEngineOnline || firebaseAuth)) {
+        openAuthModal();
+      }
+    }
+
+    function openAuthModal() {
+      updateAuthUI();
+      document.getElementById('authModal').classList.remove('hidden');
+    }
+
+    function closeAuthModal() {
+      document.getElementById('authModal').classList.add('hidden');
+    }
+
+    function switchAuthTab(tab) {
+      authTab = tab;
+      document.getElementById('auth-error-box').classList.add('hidden');
+      document.getElementById('auth-verify-wrap').classList.add('hidden');
+      document.getElementById('auth-form-fields').classList.remove('hidden');
+      document.getElementById('auth-name-wrap').classList.toggle('hidden', tab !== 'register');
+      document.getElementById('btn-auth-submit').textContent = tab === 'register' ? 'Register & Send Verification Code' : 'Sign In';
+      document.getElementById('tab-auth-login').className = tab === 'login' ? 'py-2 rounded-lg font-bold bg-sky-600 text-white' : 'py-2 rounded-lg font-bold bg-slate-800 text-slate-300';
+      document.getElementById('tab-auth-register').className = tab === 'register' ? 'py-2 rounded-lg font-bold bg-sky-600 text-white' : 'py-2 rounded-lg font-bold bg-slate-800 text-slate-300';
+    }
+
+    function showAuthError(msg) {
+      const box = document.getElementById('auth-error-box');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function showVerifyPanel(msg, showOtpInput = true) {
+      document.getElementById('auth-form-fields').classList.add('hidden');
+      document.getElementById('auth-verify-wrap').classList.remove('hidden');
+      document.getElementById('auth-verify-msg').textContent = msg;
+      document.getElementById('auth-otp-row').classList.toggle('hidden', !showOtpInput);
+    }
+
+    async function signInWithGmail() {
+      document.getElementById('auth-error-box').classList.add('hidden');
+      if (firebaseAuth) {
+        try {
+          const provider = new firebase.auth.GoogleAuthProvider();
+          await firebaseAuth.signInWithPopup(provider);
+          return;
+        } catch (err) {
+          showAuthError(err.message);
+          return;
+        }
+      }
+      const cfg = getCloudCfg();
+      if (localEngineOnline && cfg.googleClientId && typeof google !== 'undefined' && google.accounts) {
+        try {
+          google.accounts.id.initialize({
+            client_id: cfg.googleClientId,
+            callback: async (response) => {
+              const r = await fetch(`${LOCAL_ENGINE_URL}/auth/google`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ credential: response.credential })
+              });
+              const data = await r.json();
+              if (!r.ok || !data.ok) { showAuthError(data.error || 'Google sign-in failed'); return; }
+              localStorage.setItem(AUTH_TOKEN_KEY, data.token);
+              currentUser = data.user;
+              closeAuthModal();
+              updateAuthUI();
+              startHeartbeat();
+            }
+          });
+          google.accounts.id.prompt();
+          return;
+        } catch (e) {
+          showAuthError('Google Sign-In popup error: ' + e.message);
+          return;
+        }
+      }
+      // Helpful guidance for Gmail users
+      switchAuthTab('register');
+      document.getElementById('authEmail').focus();
+      showAuthError('To use 1-Click Google Popup, add Firebase Config (for GitHub Pages) or Google Client ID in Owner Setup below. Or register directly with your @gmail.com address below + verify OTP!');
+    }
+
+    async function submitEmailAuth() {
+      document.getElementById('auth-error-box').classList.add('hidden');
+      const email = document.getElementById('authEmail').value.trim().toLowerCase();
+      const name = document.getElementById('authName').value.trim();
+      const password = document.getElementById('authPassword').value;
+      const cfg = getCloudCfg();
+
+      if (!email || !email.includes('@')) {
+        showAuthError('Please enter a valid Gmail or email address.');
+        return;
+      }
+      if (password.length < 6) {
+        showAuthError('Password must be at least 6 characters.');
+        return;
+      }
+
+      if (localEngineOnline) {
+        const endpoint = authTab === 'register' ? '/auth/register' : '/auth/login';
+        try {
+          const r = await fetch(`${LOCAL_ENGINE_URL}${endpoint}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, name, password, admin_passkey: cfg.adminPasskey || '' })
+          });
+          const data = await r.json();
+          if (data.needs_verification) {
+            pendingVerifyEmail = email;
+            let infoMsg = data.message || `6-digit verification code sent to ${email}.`;
+            if (data.dev_otp) {
+              infoMsg += ` [Local Dev OTP (no SMTP file configured): ${data.dev_otp}]`;
+            }
+            showVerifyPanel(infoMsg, true);
+            return;
+          }
+          if (!r.ok || !data.ok) {
+            showAuthError(data.error || 'Authentication failed.');
+            return;
+          }
+          localStorage.setItem(AUTH_TOKEN_KEY, data.token);
+          currentUser = data.user;
+          closeAuthModal();
+          updateAuthUI();
+          startHeartbeat();
+          return;
+        } catch (err) {
+          showAuthError(err.message);
+          return;
+        }
+      }
+
+      if (firebaseAuth) {
+        try {
+          if (authTab === 'register') {
+            const cred = await firebaseAuth.createUserWithEmailAndPassword(email, password);
+            if (name) await cred.user.updateProfile({ displayName: name });
+            await cred.user.sendEmailVerification();
+            pendingVerifyEmail = email;
+            showVerifyPanel(`Verification email sent to ${email}. Please click the link inside your inbox, then click "Verify Email & Enter".`, false);
+          } else {
+            const cred = await firebaseAuth.signInWithEmailAndPassword(email, password);
+            if (!cred.user.emailVerified) {
+              await cred.user.sendEmailVerification();
+              pendingVerifyEmail = email;
+              showVerifyPanel(`Email ${email} is not yet verified. A verification link was sent to your inbox — click it, then verify below.`, false);
+            }
+          }
+          return;
+        } catch (err) {
+          showAuthError(err.message);
+          return;
+        }
+      }
+
+      showAuthError('No Auth Backend connected. Start ScreenerWatcher\\start_live_server.bat OR add Firebase Config in Owner Setup below.');
+    }
+
+    async function submitVerifyCode() {
+      document.getElementById('auth-error-box').classList.add('hidden');
+      if (localEngineOnline) {
+        const code = document.getElementById('authOtpInput').value.trim();
+        if (!code) { showAuthError('Enter the 6-digit verification code.'); return; }
+        try {
+          const r = await fetch(`${LOCAL_ENGINE_URL}/auth/verify-email`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: pendingVerifyEmail, code })
+          });
+          const data = await r.json();
+          if (!r.ok || !data.ok) { showAuthError(data.error || 'Verification failed.'); return; }
+          localStorage.setItem(AUTH_TOKEN_KEY, data.token);
+          currentUser = data.user;
+          closeAuthModal();
+          updateAuthUI();
+          startHeartbeat();
+          return;
+        } catch (err) {
+          showAuthError(err.message);
+          return;
+        }
+      }
+
+      if (firebaseAuth && firebaseAuth.currentUser) {
+        await firebaseAuth.currentUser.reload();
+        if (!firebaseAuth.currentUser.emailVerified) {
+          showAuthError('Email link not clicked yet. Please check your Gmail/inbox and click the verification link first.');
+          return;
+        }
+        window.location.reload();
+      }
+    }
+
+    function saveCloudConfig() {
+      const adminEmail = document.getElementById('cfgAdminEmail').value.trim().toLowerCase();
+      const fbRaw = document.getElementById('cfgFirebaseJson').value.trim();
+      const googleClientId = document.getElementById('cfgGoogleClientId').value.trim();
+      const adminPasskey = document.getElementById('cfgAdminPasskey').value.trim();
+      const cfg = { adminEmail, googleClientId, adminPasskey };
+      if (fbRaw) {
+        try {
+          cfg.firebase = JSON.parse(fbRaw);
+        } catch (e) {
+          showAuthError('Invalid Firebase JSON format.');
+          return;
+        }
+      }
+      localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg));
+      initFirebaseIfConfigured();
+      updateAuthUI();
+      showLiveStatus('Cloud Auth & Admin Config saved cleanly.', 'ok');
+    }
+
+    function continueOwnerPreview() {
+      const cfg = getCloudCfg();
+      currentUser = {
+        email: cfg.adminEmail || 'chauhanvj@gmail.com',
+        name: 'Owner Preview',
+        auth_provider: 'preview',
+        verified: true,
+        is_admin: true,
+        total_seconds: 0,
+        mode: 'preview'
+      };
+      sessionStorage.setItem(PREVIEW_USER_KEY, JSON.stringify(currentUser));
+      closeAuthModal();
+      updateAuthUI();
+      startHeartbeat();
+    }
+
+    function signOutUser() {
+      clearInterval(heartbeatTimer);
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+      sessionStorage.removeItem(PREVIEW_USER_KEY);
+      if (firebaseAuth && firebaseAuth.currentUser) {
+        firebaseAuth.signOut().catch(() => {});
+      }
+      currentUser = null;
+      updateAuthUI();
+      openAuthModal();
+    }
+
+    async function sendUsageHeartbeat(deltaSecs = 15, stockTicker = '') {
+      if (!currentUser || document.visibilityState === 'hidden') return;
+      currentUser.total_seconds = (currentUser.total_seconds || 0) + deltaSecs;
+      const tm = document.getElementById('user-pill-time');
+      if (tm) tm.textContent = formatSecs(currentUser.total_seconds);
+
+      if (localEngineOnline) {
+        const tok = localStorage.getItem(AUTH_TOKEN_KEY);
+        if (tok) {
+          try {
+            const r = await fetch(`${LOCAL_ENGINE_URL}/auth/heartbeat`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+              body: JSON.stringify({ delta_seconds: deltaSecs, stock: stockTicker })
+            });
+            if (r.ok) {
+              const d = await r.json();
+              if (d.ok) currentUser.total_seconds = d.total_seconds;
+            }
+          } catch (e) {}
+        }
+      } else if (currentUser.mode === 'firebase' && firebaseDb && currentUser.uid) {
+        try {
+          const upd = {
+            totalSeconds: firebase.firestore.FieldValue.increment(deltaSecs),
+            lastActiveAt: firebase.firestore.FieldValue.serverTimestamp()
+          };
+          if (stockTicker) upd.lastStock = stockTicker;
+          await firebaseDb.collection('dashboard_users').doc(currentUser.uid).set(upd, { merge: true });
+        } catch (e) {}
+      } else if (currentUser.mode === 'preview') {
+        sessionStorage.setItem(PREVIEW_USER_KEY, JSON.stringify(currentUser));
+      }
+    }
+
+    function startHeartbeat() {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = setInterval(() => sendUsageHeartbeat(15, ''), 15000);
+    }
+
+    // Track stock views automatically when opening Deep Dive Modal
+    const _origOpenDetail = openDetail;
+    openDetail = function(ticker) {
+      _origOpenDetail(ticker);
+      sendUsageHeartbeat(1, ticker);
+    };
+
+    async function openAdminAnalytics() {
+      document.getElementById('adminModal').classList.remove('hidden');
+      await loadAdminAnalytics();
+    }
+
+    function closeAdminAnalytics() {
+      document.getElementById('adminModal').classList.add('hidden');
+    }
+
+    async function loadAdminAnalytics() {
+      const tbody = document.getElementById('adm-users-body');
+      const note = document.getElementById('adm-status-note');
+      const cfg = getCloudCfg();
+      tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-400">Loading usage analytics...</td></tr>';
+
+      let users = [];
+      let summary = { total_users: 0, verified_users: 0, active_now: 0, total_formatted: '0h 00m' };
+
+      if (localEngineOnline) {
+        try {
+          const tok = localStorage.getItem(AUTH_TOKEN_KEY) || '';
+          const r = await fetch(`${LOCAL_ENGINE_URL}/analytics/users`, {
+            headers: {
+              'Authorization': `Bearer ${tok}`,
+              'X-Admin-Passkey': cfg.adminPasskey || 'VCCA-ADMIN-2026'
+            }
+          });
+          const data = await r.json();
+          if (!r.ok || !data.ok) {
+            note.textContent = data.error || 'Could not load analytics.';
+            tbody.innerHTML = '';
+            return;
+          }
+          users = data.users || [];
+          summary = data.summary || summary;
+          note.textContent = 'Source: Local ScreenerWatcher SQLite Analytics Engine (real-time 15s active heartbeats).';
+        } catch (err) {
+          note.textContent = 'Error loading local analytics: ' + err.message;
+        }
+      } else if (firebaseDb) {
+        try {
+          const snap = await firebaseDb.collection('dashboard_users').get();
+          const nowMs = Date.now();
+          let totSecs = 0;
+          snap.forEach(doc => {
+            const d = doc.data();
+            const secs = Number(d.totalSeconds || 0);
+            totSecs += secs;
+            const lastMs = d.lastActiveAt && d.lastActiveAt.toMillis ? d.lastActiveAt.toMillis() : 0;
+            const online = (nowMs - lastMs) <= 120000;
+            if (online) summary.active_now += 1;
+            if (d.emailVerified) summary.verified_users += 1;
+            users.push({
+              name: d.name || d.email,
+              email: d.email,
+              auth_provider: d.provider || 'email',
+              verified: Boolean(d.emailVerified),
+              is_online: online,
+              session_count: d.sessionCount || 1,
+              total_seconds: secs,
+              total_hours: (secs / 3600).toFixed(2),
+              duration_formatted: formatSecs(secs),
+              last_active_iso: lastMs ? new Date(lastMs).toLocaleString() : 'Unknown',
+              last_stock: d.lastStock || '—'
+            });
+          });
+          users.sort((a, b) => b.total_seconds - a.total_seconds);
+          summary.total_users = users.length;
+          summary.total_formatted = formatSecs(totSecs);
+          note.textContent = 'Source: Cloud Firestore Global Multi-User Analytics.';
+        } catch (err) {
+          note.textContent = 'Firestore error (check Firestore security rules for admin read): ' + err.message;
+        }
+      } else {
+        note.textContent = 'Preview Mode: Start ScreenerWatcher\\start_live_server.bat or connect Firebase Config for live multi-user tracking.';
+      }
+
+      lastAdminUsersList = users;
+      document.getElementById('adm-total-users').textContent = summary.total_users;
+      document.getElementById('adm-verified-users').textContent = summary.verified_users;
+      document.getElementById('adm-online-users').textContent = summary.active_now;
+      document.getElementById('adm-total-hours').textContent = summary.total_formatted;
+
+      if (users.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-500">No verified user sessions recorded yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = users.map(u => {
+        const dot = u.is_online ? '<span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1.5" title="Online now"></span>' : '<span class="inline-block w-2 h-2 rounded-full bg-slate-600 mr-1.5"></span>';
+        const provBadge = u.auth_provider === 'gmail' ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px] font-bold">Gmail</span>' : '<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] font-bold">Email</span>';
+        const verBadge = u.verified ? '<span class="text-emerald-400 font-bold ml-1">Verified</span>' : '<span class="text-amber-400 ml-1">Pending</span>';
+        return `
+          <tr class="hover:bg-slate-800/40">
+            <td class="py-2.5 px-3 font-bold text-white">${dot}${u.name}</td>
+            <td class="py-2.5 px-3 font-mono text-[11px] text-sky-300">${u.email}</td>
+            <td class="py-2.5 px-3 text-center">${provBadge}${verBadge}</td>
+            <td class="py-2.5 px-3 text-center font-mono">${u.session_count}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-purple-300">${u.duration_formatted} <span class="text-[10px] text-slate-400 font-normal">(${u.total_hours}h)</span></td>
+            <td class="py-2.5 px-3 text-right text-[11px] text-slate-400">${u.last_active_iso}</td>
+            <td class="py-2.5 px-3 text-right font-mono text-sky-400">${u.last_stock}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function exportUsersCsv() {
+      if (!lastAdminUsersList.length) return;
+      const cols = ['Name', 'Email', 'Provider', 'Verified', 'Sessions', 'TotalSeconds', 'TotalHours', 'FormattedTime', 'LastActive', 'LastStock'];
+      const lines = [cols.join(',')];
+      lastAdminUsersList.forEach(u => {
+        lines.push([u.name, u.email, u.auth_provider, u.verified, u.session_count, u.total_seconds, u.total_hours, u.duration_formatted, u.last_active_iso, u.last_stock].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'earnings_hub_user_analytics.csv';
+      a.click();
+    }
+
+    // Boot sequence: Mobile auto-card view + custom stocks + engine check + auth
+    if (window.innerWidth < 768) {
+      switchView('cards');
+    }
     loadCustomStocks();
     renderDashboard();
-    checkLocalEngine();
+    checkLocalEngine().then(() => initAuthSystem());
   </script>
-</body>
-</html>
