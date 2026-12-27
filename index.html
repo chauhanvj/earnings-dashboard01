@@ -43,7 +43,7 @@
           </span>
         </div>
         <h1 class="text-2xl md:text-3xl font-extrabold text-white mt-2 tracking-tight">Institutional Earnings & Say-to-Do Audit Dashboard</h1>
-        <p class="text-sm text-slate-400 mt-1">Unified multi-factor financial + promoter/RPT governance scoring, IndiaMTF margin books (current &amp; all-time highs), and Say-to-Do verification across all 54 tracked companies.</p>
+        <p class="text-sm text-slate-400 mt-1">Unified multi-factor financial + promoter/RPT governance + &gt;3% MTF Watch List scoring (-2.0 pts penalty on &gt;3% free float MTF), IndiaMTF margin books, and Say-to-Do verification across all 54 tracked companies.</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2 self-stretch md:self-auto justify-between md:justify-end">
@@ -87,19 +87,19 @@
         <div class="text-[11px] text-sky-400 mt-1">PDF Filings + IndiaMTF + RPT Audit</div>
       </div>
       <div class="bg-slate-800/60 border border-slate-700/60 rounded-xl p-4">
-        <div class="text-xs font-medium text-slate-400">Gov-Adjusted Avg Score</div>
-        <div class="text-2xl font-black text-emerald-400 mt-1">7.9 <span class="text-xs font-normal text-slate-400">/ 10.0</span></div>
-        <div class="text-[11px] text-emerald-400 mt-1">30 Grade A/A+ &middot; 14 Gov Watch/Red Flags</div>
+        <div class="text-xs font-medium text-slate-400">Risk-Adjusted Avg Score</div>
+        <div class="text-2xl font-black text-emerald-400 mt-1"><span id="stat-avg-score">7.5</span> <span class="text-xs font-normal text-slate-400">/ 10.0</span></div>
+        <div class="text-[11px] text-emerald-400 mt-1" id="stat-grade-summary">24 Grade A/A+ &middot; 14 Gov Flags &middot; 10 MTF Watch List</div>
       </div>
       <div class="bg-slate-800/60 border border-slate-700/60 rounded-xl p-4">
-        <div class="text-xs font-medium text-slate-400">Governance-Adjusted #1</div>
-        <div class="text-lg font-bold text-white mt-1 truncate">Spectrum (9.6) &amp; Mets (9.6)</div>
-        <div class="text-[11px] text-purple-400 mt-1">Vijay Solvex cut 8.4 &rarr; 6.8 (RPT Flag)</div>
+        <div class="text-xs font-medium text-slate-400">Risk-Adjusted #1</div>
+        <div class="text-lg font-bold text-white mt-1 truncate" id="stat-top-ranked">SPECTRUM (9.6) &amp; METS (9.6)</div>
+        <div class="text-[11px] text-purple-400 mt-1">-2.0 pts MTF Watch List (&gt;3% Free Float)</div>
       </div>
       <div class="bg-slate-800/60 border border-slate-700/60 rounded-xl p-4">
-        <div class="text-xs font-medium text-slate-400">IndiaMTF Active Books</div>
-        <div class="text-lg font-bold text-sky-400 mt-1 truncate">Kaynes (&#8377;776.9Cr) &middot; BDL (&#8377;603.2Cr)</div>
-        <div class="text-[11px] text-slate-400 mt-1">Float Highs: Ratnaveer (12.8%) &middot; Marsons (10.5%)</div>
+        <div class="text-xs font-medium text-slate-400">MTF Watch List (&gt;3% Float)</div>
+        <div class="text-lg font-bold text-amber-400 mt-1 truncate" id="stat-mtf-watch">10 Threat Flags (-2.0 Pts)</div>
+        <div class="text-[11px] text-rose-400 mt-1">Float Highs: Ratnaveer (12.8%) &middot; Marsons (10.5%)</div>
       </div>
     </div>
   </header>
@@ -151,6 +151,7 @@
       <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 md:pb-0 text-xs w-full min-w-0 flex-1">
         <button onclick="setSectorFilter('ALL')" class="sector-btn px-3 py-1.5 rounded-lg font-medium bg-sky-600 text-white transition whitespace-nowrap">All (54)</button>
         <button onclick="setSectorFilter('GOV_FLAG')" class="sector-btn px-3 py-1.5 rounded-lg font-medium bg-rose-950/60 text-rose-300 border border-rose-500/30 hover:bg-rose-900/60 transition whitespace-nowrap">Gov / RPT Flags (14)</button>
+        <button onclick="setSectorFilter('MTF_WATCHLIST')" class="sector-btn px-3 py-1.5 rounded-lg font-medium bg-amber-950/60 text-amber-300 border border-amber-500/40 hover:bg-amber-900/60 transition whitespace-nowrap">Watch List: MTF &gt;3% (10)</button>
         <button onclick="setSectorFilter('MTF_LISTED')" class="sector-btn px-3 py-1.5 rounded-lg font-medium bg-emerald-950/50 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-900/50 transition whitespace-nowrap">MTF Tracked (26)</button>
         <button onclick="setSectorFilter('Power & Transformers')" class="sector-btn px-3 py-1.5 rounded-lg font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap">Transformers &amp; Cables</button>
         <button onclick="setSectorFilter('Auto & EV Tech')" class="sector-btn px-3 py-1.5 rounded-lg font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap">Auto &amp; EV</button>
@@ -294,6 +295,7 @@
             <span class="font-bold uppercase tracking-wider text-sky-400">IndiaMTF Margin Trading Book (NSE + BSE)</span>
             <span id="modal-mtf-status" class="px-2 py-0.5 rounded text-[10px] font-bold"></span>
           </div>
+          <div id="modal-mtf-threat-banner" class="hidden mb-2.5 px-3 py-2 rounded-lg bg-rose-950/70 border border-rose-500/50 text-rose-200 font-semibold text-xs"></div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-900/60 p-2.5 rounded border border-slate-800">
             <div>
               <div class="text-[10px] text-slate-400 uppercase">Current MTF Position</div>
@@ -389,46 +391,57 @@
   </div>
 
   <!-- LIVE SEARCH SETTINGS & FALLBACK MODAL -->
-  <div id="liveSettingsModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-lg p-6 shadow-2xl">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
-        <div>
-          <h3 class="text-lg font-black text-white">Universal Indian Stock Search Settings</h3>
-          <p class="text-xs text-slate-400">Analyze any of 5,000+ NSE/BSE stocks in the exact dashboard format</p>
+  <div id="liveSettingsModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto overflow-x-hidden p-4 sm:p-6 shadow-2xl my-auto">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-800">
+        <div class="min-w-0">
+          <h3 class="text-base sm:text-lg font-black text-white leading-snug">Universal Indian Stock Search Settings</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Live MTF books work on mobile with zero key; add Gemini key for full Q2 P&amp;L + RPT ratings anywhere.</p>
         </div>
-        <button onclick="closeLiveSettings()" class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800">✕</button>
+        <button onclick="closeLiveSettings()" class="shrink-0 text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800">✕</button>
       </div>
 
-      <div class="space-y-4 my-4 text-xs">
-        <div class="p-3.5 rounded-lg bg-slate-800/60 border border-slate-700">
-          <div class="flex items-center justify-between mb-1">
-            <span class="font-bold text-emerald-400 uppercase">Mode 1: Local ScreenerWatcher Engine (Free / Zero Key)</span>
-            <span id="modal-local-status" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 text-slate-300">Checking...</span>
+      <div class="space-y-3.5 my-4 text-xs">
+        <div class="p-3 sm:p-3.5 rounded-lg bg-emerald-950/20 border border-emerald-500/30">
+          <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+            <span class="font-bold text-emerald-400 uppercase">Mobile Ready: Direct IndiaMTF Live Lookup</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold badge-green">AUTO ON (ZERO KEY)</span>
           </div>
-          <p class="text-slate-300 leading-relaxed">Fetches live quarterly P&amp;L, Balance Sheet D/E, Promoter Holding/Pledge &amp; IndiaMTF Free Float on <code class="text-sky-400">http://127.0.0.1:8787</code> (works locally and on GitHub Pages).</p>
-          <div class="mt-2 bg-slate-950 p-2 rounded border border-slate-800 font-mono text-[11px] text-slate-300">
-            C:\Users\admin\Downloads\ScreenerWatcher\start_live_server.bat
-          </div>
+          <p class="text-slate-300 leading-relaxed">Works directly from any phone or desktop browser using IndiaMTF public NSE+BSE margin book feeds (current MTF &#8377; Cr, peak MTF &amp; date, rank, close price).</p>
         </div>
 
-        <div class="p-3.5 rounded-lg bg-slate-800/60 border border-slate-700">
-          <div class="font-bold text-sky-400 uppercase mb-1">Mode 2: Cloud Gemini Search Key (Works Anywhere / Mobile)</div>
-          <p class="text-slate-300 mb-2">If the local PC engine isn't running, paste a Gemini API key (stored only in your browser's localStorage) to analyze any stock directly with Google Search grounding.</p>
-          <div class="flex gap-2">
-            <input type="password" id="geminiKeyInput" placeholder="Paste AIza... Gemini API Key (optional)" class="flex-1 bg-slate-950 border border-slate-700 text-white rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-sky-500">
-            <button onclick="saveGeminiKey()" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-lg transition">Save</button>
+        <div class="p-3 sm:p-3.5 rounded-lg bg-slate-800/60 border border-slate-700">
+          <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+            <span class="font-bold text-sky-400 uppercase">Cloud AI: Full Q2 P&amp;L + RPT Anywhere / Mobile</span>
+            <a href="https://aistudio.google.com/apikey" target="_blank" class="text-[10px] font-bold text-sky-300 hover:underline">Get Free Key &rarr;</a>
+          </div>
+          <p class="text-slate-300 mb-2 leading-relaxed">Paste a free Gemini API key (stored only in your browser localStorage) to run full 5-pillar Screener P&amp;L + Promoter/RPT + MTF % Free Float audits right from your phone.</p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="password" id="geminiKeyInput" placeholder="Paste AIza... Gemini API key" class="w-full sm:flex-1 min-w-0 bg-slate-950 border border-slate-700 text-white rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-sky-500">
+            <button onclick="saveGeminiKey()" class="w-full sm:w-auto px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-lg transition shrink-0">Save Key</button>
           </div>
           <div id="gemini-key-msg" class="text-[11px] text-emerald-400 mt-1.5 hidden">API key saved in browser localStorage.</div>
         </div>
 
-        <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+        <div class="p-3 sm:p-3.5 rounded-lg bg-slate-800/60 border border-slate-700">
+          <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+            <span class="font-bold text-slate-200 uppercase">Windows PC Engine (Optional Desktop Mode)</span>
+            <span id="modal-local-status" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 text-slate-300">Checking...</span>
+          </div>
+          <p class="text-slate-400 leading-relaxed">Runs locally on your Windows PC (<code class="text-sky-400 break-all">127.0.0.1:8787</code>); not reachable directly from phones on external networks.</p>
+          <div class="mt-2 bg-slate-950 p-2 rounded border border-slate-800 font-mono text-[10px] sm:text-[11px] text-slate-300 break-all">
+            C:\Users\admin\Downloads\ScreenerWatcher\start_live_server.bat
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
           <span class="text-slate-400">Custom searched stocks saved: <strong id="custom-count-label" class="text-white">0</strong></span>
           <button onclick="clearCustomStocks()" class="px-3 py-1.5 rounded bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-500/30 font-semibold transition">Clear Custom Stocks</button>
         </div>
       </div>
 
       <div class="flex justify-end">
-        <button onclick="closeLiveSettings()" class="px-4 py-2 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-white">Done</button>
+        <button onclick="closeLiveSettings()" class="w-full sm:w-auto px-5 py-2 text-xs font-bold rounded-lg bg-slate-800 hover:bg-slate-700 text-white">Done</button>
       </div>
     </div>
   </div>
@@ -704,7 +717,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "METS",
@@ -809,7 +825,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "PERMAGNET",
@@ -914,7 +933,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "OMAXAUTO",
@@ -1027,7 +1049,10 @@
             "free_float_pct": "45.5%",
             "free_float_mcap": "₹196 Cr",
             "full_mcap": "₹432 Cr",
-            "mtf_benchmark_note": "0.1× the median small cap · 0.1× the Producer Manufacturing median"
+            "mtf_benchmark_note": "0.1× the median small cap · 0.1× the Producer Manufacturing median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "KISSHT",
@@ -1140,7 +1165,10 @@
             "free_float_pct": "79.6%",
             "free_float_mcap": "₹5,113 Cr",
             "full_mcap": "₹6,425 Cr",
-            "mtf_benchmark_note": "0.7× the median small cap · 1.5× the Finance median"
+            "mtf_benchmark_note": "0.7× the median small cap · 1.5× the Finance median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "FRONTSP",
@@ -1251,7 +1279,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "HINDHARDY",
@@ -1356,14 +1387,17 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "PCJEWELLER",
             "name": "PC Jeweller Limited",
             "sector": "Gems, Jewellery & Luxury Retail",
-            "score": 9.2,
-            "grade": "Grade A+ (Historic Turnaround / Mega Compounder · Gov Watch)",
+            "score": 7.2,
+            "grade": "Grade B+ (Historic Turnaround / Mega Compounder · Gov Watch · MTF Watch List)",
             "say_to_do": 98,
             "say_to_do_status": "Beaten / Accelerated Settlement",
             "revenue_q2": "₹1,054.47 Cr",
@@ -1443,6 +1477,7 @@
                   "Net operating cash flow surged to ₹253.17 Cr in H1 FY27 and ~₹142 Cr long-pending export receivables successfully recovered"
             ],
             "watchouts": [
+                  "POTENTIAL THREAT TO INVESTORS (WATCH LIST · -2.0 Pts): Current MTF margin book is 5.95% of free float (>3.0% danger threshold), creating elevated forced-liquidation & downward spiral risk.",
                   "Legacy Regulatory Watch: SEBI SDD administrative warning & past loan-NPA disclosure settlement (mitigated by 2026 debt-free bank discharge)",
                   "Substantial trade receivables book remaining (₹1,065.8 Cr non-current + ₹575.2 Cr current) requiring ongoing AD bank discount approvals",
                   "Procedural regulatory penalty of ₹40,000 paid for 2-day delay in preferential warrant trading approval"
@@ -1471,14 +1506,17 @@
             "free_float_pct": "62.4%",
             "free_float_mcap": "₹8,015 Cr",
             "full_mcap": "₹12,853 Cr",
-            "mtf_benchmark_note": "2.5× the median small cap · 3.9× the Consumer Durables median"
+            "mtf_benchmark_note": "2.5× the median small cap · 3.9× the Consumer Durables median",
+            "mtf_penalty": 2.0,
+            "mtf_watchlist": true,
+            "mtf_threat_flag": "POTENTIAL THREAT TO INVESTORS · WATCH LIST (5.95% Free Float MTF > 3%)"
       },
       {
             "ticker": "SGFIN",
             "name": "SG Finserve Limited",
             "sector": "Fintech & NBFC",
-            "score": 9.2,
-            "grade": "Grade A+ (Compounder · Gov Watch)",
+            "score": 7.2,
+            "grade": "Grade B+ (Compounder · Gov Watch · MTF Watch List)",
             "say_to_do": 99,
             "say_to_do_status": "Beaten / Accelerated",
             "revenue_q2": "₹160.94 Cr",
@@ -1551,6 +1589,7 @@
                   "GIFT City unit unlocks global trade financing"
             ],
             "watchouts": [
+                  "POTENTIAL THREAT TO INVESTORS (WATCH LIST · -2.0 Pts): Current MTF margin book is 3.54% of free float (>3.0% danger threshold), creating elevated forced-liquidation & downward spiral risk.",
                   "RPT & RBI Watch: Proposed ₹2,000 Cr revolving credit line with promoter S Gupta Holding Pvt Ltd + RBI ₹28.30L monetary penalty",
                   "Rapid balance sheet growth requires constant access to bank wholesale credit lines"
             ],
@@ -1578,7 +1617,10 @@
             "free_float_pct": "43.0%",
             "free_float_mcap": "₹1,765 Cr",
             "full_mcap": "₹4,101 Cr",
-            "mtf_benchmark_note": "1.5× the median small cap · 3.1× the Finance median"
+            "mtf_benchmark_note": "1.5× the median small cap · 3.1× the Finance median",
+            "mtf_penalty": 2.0,
+            "mtf_watchlist": true,
+            "mtf_threat_flag": "POTENTIAL THREAT TO INVESTORS · WATCH LIST (3.54% Free Float MTF > 3%)"
       },
       {
             "ticker": "KSHINTL",
@@ -1690,7 +1732,10 @@
             "free_float_pct": "25.4%",
             "free_float_mcap": "₹1,954 Cr",
             "full_mcap": "₹7,686 Cr",
-            "mtf_benchmark_note": "1.0× the median small cap · 1.3× the Producer Manufacturing median"
+            "mtf_benchmark_note": "1.0× the median small cap · 1.3× the Producer Manufacturing median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "SONACOMS",
@@ -1796,14 +1841,17 @@
             "free_float_pct": "72.1%",
             "free_float_mcap": "₹44,040 Cr",
             "full_mcap": "₹61,090 Cr",
-            "mtf_benchmark_note": "0.6× the median mid cap · 0.2× the Producer Manufacturing median"
+            "mtf_benchmark_note": "0.6× the median mid cap · 0.2× the Producer Manufacturing median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "MARSONS",
             "name": "Marsons Limited",
             "sector": "Power & Transformers",
-            "score": 8.9,
-            "grade": "Grade A (Compounder)",
+            "score": 6.9,
+            "grade": "Grade B (Compounder · MTF Watch List)",
             "say_to_do": 99,
             "say_to_do_status": "Beaten / Accelerated",
             "revenue_q2": "₹96.55 Cr",
@@ -1870,6 +1918,7 @@
                   "Direct beneficiary of national grid substations capex"
             ],
             "watchouts": [
+                  "POTENTIAL THREAT TO INVESTORS (WATCH LIST · -2.0 Pts): Current MTF margin book is 10.48% of free float (>3.0% danger threshold), creating elevated forced-liquidation & downward spiral risk.",
                   "Inventories rose to ₹76.2 Cr reflecting heavy WIP"
             ],
             "fin_score": 9.0,
@@ -1896,7 +1945,10 @@
             "free_float_pct": "46.4%",
             "free_float_mcap": "₹1,049 Cr",
             "full_mcap": "₹2,263 Cr",
-            "mtf_benchmark_note": "4.4× the median small cap · 6.0× the Producer Manufacturing median"
+            "mtf_benchmark_note": "4.4× the median small cap · 6.0× the Producer Manufacturing median",
+            "mtf_penalty": 2.0,
+            "mtf_watchlist": true,
+            "mtf_threat_flag": "POTENTIAL THREAT TO INVESTORS · WATCH LIST (10.48% Free Float MTF > 3%)"
       },
       {
             "ticker": "KDDL",
@@ -2001,7 +2053,10 @@
             "free_float_pct": "51.9%",
             "free_float_mcap": "₹2,791 Cr",
             "full_mcap": "₹5,382 Cr",
-            "mtf_benchmark_note": "0.6× the median small cap · 0.9× the Consumer Durables median"
+            "mtf_benchmark_note": "0.6× the median small cap · 0.9× the Consumer Durables median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "AMAL",
@@ -2101,7 +2156,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "PLAZACABLE",
@@ -2213,7 +2271,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "STANDSUR",
@@ -2319,7 +2380,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "TIRUPATIFL",
@@ -2424,7 +2488,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "ACSTECH",
@@ -2529,7 +2596,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "AARON",
@@ -2641,7 +2711,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "SHRIPISTON",
@@ -2753,7 +2826,10 @@
             "free_float_pct": "58.5%",
             "free_float_mcap": "₹12,212 Cr",
             "full_mcap": "₹20,893 Cr",
-            "mtf_benchmark_note": "0.1× the median small cap · 0.2× the Producer Manufacturing median"
+            "mtf_benchmark_note": "0.1× the median small cap · 0.2× the Producer Manufacturing median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "DIFFUSION",
@@ -2847,14 +2923,17 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "RAMBHAJO",
             "name": "Advit Jewels (Rambhajo's)",
             "sector": "Luxury Retail & Premium Consumer",
-            "score": 8.5,
-            "grade": "Grade A (Quality Growth)",
+            "score": 6.5,
+            "grade": "Grade B (Quality Growth · MTF Watch List)",
             "say_to_do": 94,
             "say_to_do_status": "Beaten / Accelerated",
             "revenue_q2": "₹58.81 Cr",
@@ -2932,6 +3011,7 @@
                   "Net Worth Tripled: Net Worth expanded +201.6% to ₹279.26 Cr post-IPO; Finance costs collapsed by -68.3% YoY to just ₹0.51 Cr"
             ],
             "watchouts": [
+                  "POTENTIAL THREAT TO INVESTORS (WATCH LIST · -2.0 Pts): Current MTF margin book is 5.14% of free float (>3.0% danger threshold), creating elevated forced-liquidation & downward spiral risk.",
                   "High Seasonality: Business heavily skewed towards Q3/Q4 wedding season; Q1 is typically a lean quarter",
                   "Raw Gold & Gem Price Volatility: Fluctuations in international bullion and certified uncut diamond prices require tight working capital control"
             ],
@@ -2959,14 +3039,17 @@
             "free_float_pct": "30.1%",
             "free_float_mcap": "₹380 Cr",
             "full_mcap": "₹1,263 Cr",
-            "mtf_benchmark_note": "2.2× the median small cap · 3.3× the Consumer Durables median"
+            "mtf_benchmark_note": "2.2× the median small cap · 3.3× the Consumer Durables median",
+            "mtf_penalty": 2.0,
+            "mtf_watchlist": true,
+            "mtf_threat_flag": "POTENTIAL THREAT TO INVESTORS · WATCH LIST (5.14% Free Float MTF > 3%)"
       },
       {
             "ticker": "DYCL",
             "name": "Dynamic Cables Limited",
             "sector": "Power & Transformers",
-            "score": 8.4,
-            "grade": "Grade A (Institutional Compounder)",
+            "score": 6.4,
+            "grade": "Grade B- (Institutional Compounder · MTF Watch List)",
             "say_to_do": 91,
             "say_to_do_status": "On Track / Met",
             "revenue_q2": "₹363.19 Cr",
@@ -3044,6 +3127,7 @@
                   "Growth Vector Commissioning: ₹40-45 Cr new plant commencing operations in H2 FY27 with 6x-7x asset turnover (₹240-250 Cr revenue potential)"
             ],
             "watchouts": [
+                  "POTENTIAL THREAT TO INVESTORS (WATCH LIST · -2.0 Pts): Current MTF margin book is 4.76% of free float (>3.0% danger threshold), creating elevated forced-liquidation & downward spiral risk.",
                   "Operating Margin Fluctuation: Q2 operating margin compressed by 94 bps YoY to 10.01% due to quarterly product mix variation",
                   "Raw Material & Freight Volatility: Higher sea freight and geopolitical disruption in export markets requiring cautious risk management"
             ],
@@ -3071,7 +3155,10 @@
             "free_float_pct": "31.8%",
             "free_float_mcap": "₹504 Cr",
             "full_mcap": "₹1,584 Cr",
-            "mtf_benchmark_note": "2.0× the median small cap · 2.7× the Producer Manufacturing median"
+            "mtf_benchmark_note": "2.0× the median small cap · 2.7× the Producer Manufacturing median",
+            "mtf_penalty": 2.0,
+            "mtf_watchlist": true,
+            "mtf_threat_flag": "POTENTIAL THREAT TO INVESTORS · WATCH LIST (4.76% Free Float MTF > 3%)"
       },
       {
             "ticker": "UDAYJEW",
@@ -3183,7 +3270,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "SEDEMAC",
@@ -3288,7 +3378,10 @@
             "free_float_pct": "73.8%",
             "free_float_mcap": "₹12,173 Cr",
             "full_mcap": "₹16,501 Cr",
-            "mtf_benchmark_note": "0.1× the median small cap · 0.2× the Producer Manufacturing median"
+            "mtf_benchmark_note": "0.1× the median small cap · 0.2× the Producer Manufacturing median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "RML",
@@ -3400,7 +3493,10 @@
             "free_float_pct": "29.5%",
             "free_float_mcap": "₹877 Cr",
             "full_mcap": "₹2,969 Cr",
-            "mtf_benchmark_note": "0.1× the median small cap · 0.1× the Producer Manufacturing median"
+            "mtf_benchmark_note": "0.1× the median small cap · 0.1× the Producer Manufacturing median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "TRITONVALV",
@@ -3505,14 +3601,17 @@
             "free_float_pct": "Not Filed",
             "free_float_mcap": "—",
             "full_mcap": "₹585 Cr",
-            "mtf_benchmark_note": "free float not yet filed"
+            "mtf_benchmark_note": "free float not yet filed",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "SEAMECLTD",
             "name": "SEAMEC Limited",
             "sector": "Logistics, Marine & Retail",
-            "score": 8.2,
-            "grade": "Grade A- (Solid Compounder)",
+            "score": 6.2,
+            "grade": "Grade B- (Solid Compounder · MTF Watch List)",
             "say_to_do": 89,
             "say_to_do_status": "On Track / Met",
             "revenue_q2": "₹73.62 Cr",
@@ -3573,6 +3672,7 @@
                   "24.8% EBITDA margins reflect specialized subsea moats"
             ],
             "watchouts": [
+                  "POTENTIAL THREAT TO INVESTORS (WATCH LIST · -2.0 Pts): Current MTF margin book is 4.61% of free float (>3.0% danger threshold), creating elevated forced-liquidation & downward spiral risk.",
                   "Lumpy dry-docking capital expenditures and vessel inspection downtime"
             ],
             "fin_score": 8.3,
@@ -3599,7 +3699,10 @@
             "free_float_pct": "27.3%",
             "free_float_mcap": "₹948 Cr",
             "full_mcap": "₹3,476 Cr",
-            "mtf_benchmark_note": "1.9× the median small cap · 1.3× the Industrial Services median"
+            "mtf_benchmark_note": "1.9× the median small cap · 1.3× the Industrial Services median",
+            "mtf_penalty": 2.0,
+            "mtf_watchlist": true,
+            "mtf_threat_flag": "POTENTIAL THREAT TO INVESTORS · WATCH LIST (4.61% Free Float MTF > 3%)"
       },
       {
             "ticker": "SIMPLEXCAS",
@@ -3705,7 +3808,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "ETHOSLTD",
@@ -3810,14 +3916,17 @@
             "free_float_pct": "49.4%",
             "free_float_mcap": "₹3,518 Cr",
             "full_mcap": "₹7,120 Cr",
-            "mtf_benchmark_note": "0.3× the median small cap · 0.4× the Retail Trade median"
+            "mtf_benchmark_note": "0.3× the median small cap · 0.4× the Retail Trade median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "BDL",
             "name": "Bharat Dynamics Limited",
             "sector": "Defence & Aerospace",
-            "score": 7.9,
-            "grade": "Grade B+ (Solid Compounder)",
+            "score": 5.9,
+            "grade": "Grade B- (Solid Compounder · MTF Watch List)",
             "say_to_do": 86,
             "say_to_do_status": "On Track / Accelerating",
             "revenue_q2": "₹1,664.1 Cr",
@@ -3888,6 +3997,7 @@
                   "Fortress balance sheet: Zero net debt, strong cash reserves, and multi-year defense order book"
             ],
             "watchouts": [
+                  "POTENTIAL THREAT TO INVESTORS (WATCH LIST · -2.0 Pts): Current MTF margin book is 5.04% of free float (>3.0% danger threshold), creating elevated forced-liquidation & downward spiral risk.",
                   "Operating margin contraction: Core operating EBITDA margin (ex-other income) compressed to 6.07% vs 16.35% YoY due to inventory WIP costs",
                   "Lumpy execution cycle: Quarterly deliveries heavily skew toward Q3/Q4 based on MoD testing clearances"
             ],
@@ -3915,7 +4025,10 @@
             "free_float_pct": "25.1%",
             "free_float_mcap": "₹10,329 Cr",
             "full_mcap": "₹41,202 Cr",
-            "mtf_benchmark_note": "11.2× the median mid cap · 2.4× the Electronic Technology median"
+            "mtf_benchmark_note": "11.2× the median mid cap · 2.4× the Electronic Technology median",
+            "mtf_penalty": 2.0,
+            "mtf_watchlist": true,
+            "mtf_threat_flag": "POTENTIAL THREAT TO INVESTORS · WATCH LIST (5.04% Free Float MTF > 3%)"
       },
       {
             "ticker": "LUMAXIND",
@@ -4009,7 +4122,10 @@
             "free_float_pct": "25.0%",
             "free_float_mcap": "₹1,326 Cr",
             "full_mcap": "₹5,306 Cr",
-            "mtf_benchmark_note": "0.5× the median small cap · 0.7× the Producer Manufacturing median"
+            "mtf_benchmark_note": "0.5× the median small cap · 0.7× the Producer Manufacturing median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "TPLPLASTEH",
@@ -4114,7 +4230,10 @@
             "free_float_pct": "25.1%",
             "free_float_mcap": "₹152 Cr",
             "full_mcap": "₹607 Cr",
-            "mtf_benchmark_note": "0.1× the median small cap · 0.1× the Process Industries median"
+            "mtf_benchmark_note": "0.1× the median small cap · 0.1× the Process Industries median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "VEERHEALTH",
@@ -4219,7 +4338,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "TELOGICA",
@@ -4324,7 +4446,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "AVL",
@@ -4418,7 +4543,10 @@
             "free_float_pct": "52.9%",
             "free_float_mcap": "₹3,259 Cr",
             "full_mcap": "₹6,166 Cr",
-            "mtf_benchmark_note": "0.1× the median small cap · 0.2× the Retail Trade median"
+            "mtf_benchmark_note": "0.1× the median small cap · 0.2× the Retail Trade median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "JAYKAY",
@@ -4524,14 +4652,17 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "RATNAVEER",
             "name": "Ratnaveer Precision Engineering",
             "sector": "Heavy Engineering & Castings",
-            "score": 7.7,
-            "grade": "Grade B+ (Steady Performer)",
+            "score": 5.7,
+            "grade": "Grade B- (Steady Performer · MTF Watch List)",
             "say_to_do": 82,
             "say_to_do_status": "On Track / Met",
             "revenue_q2": "₹185.00 Cr",
@@ -4592,6 +4723,7 @@
                   "Solid 24% revenue expansion"
             ],
             "watchouts": [
+                  "POTENTIAL THREAT TO INVESTORS (WATCH LIST · -2.0 Pts): Current MTF margin book is 12.79% of free float (>3.0% danger threshold), creating elevated forced-liquidation & downward spiral risk.",
                   "Stainless steel raw coil price volatility"
             ],
             "fin_score": 7.7,
@@ -4618,7 +4750,10 @@
             "free_float_pct": "61.3%",
             "free_float_mcap": "₹1,694 Cr",
             "full_mcap": "₹2,764 Cr",
-            "mtf_benchmark_note": "5.4× the median small cap · 6.7× the Non-Energy Minerals median"
+            "mtf_benchmark_note": "5.4× the median small cap · 6.7× the Non-Energy Minerals median",
+            "mtf_penalty": 2.0,
+            "mtf_watchlist": true,
+            "mtf_threat_flag": "POTENTIAL THREAT TO INVESTORS · WATCH LIST (12.79% Free Float MTF > 3%)"
       },
       {
             "ticker": "NDRAUTO",
@@ -4724,7 +4859,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "ICEMAKE",
@@ -4836,7 +4974,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "MEERA",
@@ -4941,7 +5082,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "SHREEVASU",
@@ -5035,7 +5179,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "SANGHVIMOV",
@@ -5129,14 +5276,17 @@
             "free_float_pct": "52.8%",
             "free_float_mcap": "₹1,603 Cr",
             "full_mcap": "₹3,039 Cr",
-            "mtf_benchmark_note": "1.2× the median small cap · 2.5× the Finance median"
+            "mtf_benchmark_note": "1.2× the median small cap · 2.5× the Finance median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "INDOTECH",
             "name": "Indo-Tech Transformers",
             "sector": "Power & Transformers",
-            "score": 7.0,
-            "grade": "Grade B (RPT Red Flag)",
+            "score": 5.0,
+            "grade": "Grade C+ (RPT Red Flag · MTF Watch List)",
             "say_to_do": 85,
             "say_to_do_status": "On Track / Met",
             "revenue_q2": "₹238.48 Cr",
@@ -5203,6 +5353,7 @@
                   "Consistent quarterly revenue above ₹225 Cr"
             ],
             "watchouts": [
+                  "POTENTIAL THREAT TO INVESTORS (WATCH LIST · -2.0 Pts): Current MTF margin book is 3.69% of free float (>3.0% danger threshold), creating elevated forced-liquidation & downward spiral risk.",
                   "CRITICAL PLEDGE RISK: 82.41% of promoter holding (57.93% of total equity) pledged by Shirdi Sai Electricals + omnibus RPT friction",
                   "EBITDA margin compressed by ~400 bps YoY due to CRGO and copper cost inflation"
             ],
@@ -5230,7 +5381,10 @@
             "free_float_pct": "29.7%",
             "free_float_mcap": "₹689 Cr",
             "full_mcap": "₹2,318 Cr",
-            "mtf_benchmark_note": "1.6× the median small cap · 2.1× the Producer Manufacturing median"
+            "mtf_benchmark_note": "1.6× the median small cap · 2.1× the Producer Manufacturing median",
+            "mtf_penalty": 2.0,
+            "mtf_watchlist": true,
+            "mtf_threat_flag": "POTENTIAL THREAT TO INVESTORS · WATCH LIST (3.69% Free Float MTF > 3%)"
       },
       {
             "ticker": "531069",
@@ -5337,7 +5491,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "HILTON",
@@ -5437,7 +5594,10 @@
             "free_float_pct": "81.4%",
             "free_float_mcap": "₹70 Cr",
             "full_mcap": "₹85 Cr",
-            "mtf_benchmark_note": "needs a free-float filing (0 shares on margin as of 12 Oct 2020)"
+            "mtf_benchmark_note": "needs a free-float filing (0 shares on margin as of 12 Oct 2020)",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "RAMAPHO",
@@ -5544,7 +5704,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "BHAGERIA",
@@ -5639,7 +5802,10 @@
             "free_float_pct": "28.1%",
             "free_float_mcap": "₹363 Cr",
             "full_mcap": "₹1,290 Cr",
-            "mtf_benchmark_note": "0.1× the median small cap · 0.1× the Process Industries median"
+            "mtf_benchmark_note": "0.1× the median small cap · 0.1× the Process Industries median",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "HILIKS",
@@ -5732,7 +5898,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "EXPO",
@@ -5825,7 +5994,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "AUSOMENT",
@@ -5940,14 +6112,17 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "KAYNES",
             "name": "Kaynes Technology India Limited",
             "sector": "EMS & Semiconductors",
-            "score": 4.7,
-            "grade": "Grade C (Caution / Capex Transition · Gov Watch)",
+            "score": 2.7,
+            "grade": "Grade C (Caution / Capex Transition · Gov Watch · MTF Watch List)",
             "say_to_do": 68,
             "say_to_do_status": "Lagging / Margin Miss",
             "revenue_q2": "₹952.5 Cr",
@@ -6023,6 +6198,7 @@
                   "Transformative Semiconductor OSAT Capex: Ongoing establishment of Sanand (Gujarat) packaging plant and domestic PCB facility"
             ],
             "watchouts": [
+                  "POTENTIAL THREAT TO INVESTORS (WATCH LIST · -2.0 Pts): Current MTF margin book is 7.19% of free float (>3.0% danger threshold), creating elevated forced-liquidation & downward spiral risk.",
                   "RPT & Disclosure Scrutiny: Omitted standalone Iskraemeco RPT disclosures (₹180-500 Cr) + SEBI SDD notice & insider trading settlement",
                   "Severe Profitability Collapse: Q2 PAT plummeted -65.6% YoY to ₹39.8 Cr due to triple headwinds: operating margin contraction (-323 bps), surge in finance costs (+191%), and higher depreciation (+74%)",
                   "Working Capital & Debt Stress: Borrowings expanded to ₹1,810 Cr; Net Working Capital days lengthened to 169 days; H1 Operating Cash Flow negative at ₹(278) Cr"
@@ -6051,7 +6227,10 @@
             "free_float_pct": "46.7%",
             "free_float_mcap": "₹8,432 Cr",
             "full_mcap": "₹18,059 Cr",
-            "mtf_benchmark_note": "3.0× the median small cap · 3.4× the Electronic Technology median"
+            "mtf_benchmark_note": "3.0× the median small cap · 3.4× the Electronic Technology median",
+            "mtf_penalty": 2.0,
+            "mtf_watchlist": true,
+            "mtf_threat_flag": "POTENTIAL THREAT TO INVESTORS · WATCH LIST (7.19% Free Float MTF > 3%)"
       },
       {
             "ticker": "S&SPOWER",
@@ -6145,7 +6324,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       },
       {
             "ticker": "523309",
@@ -6240,7 +6422,10 @@
             "free_float_pct": "—",
             "free_float_mcap": "—",
             "full_mcap": "—",
-            "mtf_benchmark_note": "Not Listed on IndiaMTF.com"
+            "mtf_benchmark_note": "Not Listed on IndiaMTF.com",
+            "mtf_penalty": 0.0,
+            "mtf_watchlist": false,
+            "mtf_threat_flag": ""
       }
 ];
 
@@ -6251,18 +6436,61 @@
     let localEngineOnline = false;
     let suggestTimer = null;
 
+    function computeGradeLetter(sc) {
+      if (sc >= 9.0) return 'A+';
+      if (sc >= 8.3) return 'A';
+      if (sc >= 8.0) return 'A-';
+      if (sc >= 7.2) return 'B+';
+      if (sc >= 6.5) return 'B';
+      if (sc >= 5.5) return 'B-';
+      if (sc >= 4.5) return 'C+';
+      return 'C';
+    }
+
+    function applyMtfRatingRule(c) {
+      if (!c) return c;
+      const mtfFloat = Number(c.mtf_float_num);
+      const isThreat = Number.isFinite(mtfFloat) && mtfFloat > 3.0;
+      const fin = Number(c.fin_score !== undefined ? c.fin_score : c.score) || 0;
+      const gov = Number(c.gov_penalty || 0) || 0;
+      c.fin_score = Math.round(fin * 10) / 10;
+      c.gov_penalty = Math.round(gov * 10) / 10;
+      c.mtf_penalty = isThreat ? 2.0 : 0.0;
+      c.mtf_watchlist = isThreat;
+      c.score = Math.round(Math.max(1.0, c.fin_score - c.gov_penalty - c.mtf_penalty) * 10) / 10;
+      c.watchouts = Array.isArray(c.watchouts)
+        ? c.watchouts.filter(w => typeof w === 'string' && !w.startsWith('POTENTIAL THREAT TO INVESTORS (WATCH LIST'))
+        : [];
+      if (isThreat) {
+        const pctStr = c.mtf_float_pct || `${mtfFloat.toFixed(2)}%`;
+        c.mtf_threat_flag = `POTENTIAL THREAT TO INVESTORS · WATCH LIST (${pctStr} Free Float MTF > 3%)`;
+        const letter = computeGradeLetter(c.score);
+        const orig = String(c.grade || '');
+        const mP = orig.match(/\(([^)]+)\)/);
+        let desc = (mP ? mP[1] : 'Audited').replace(/\s*·\s*MTF Watch List/gi, '').trim();
+        c.grade = `Grade ${letter} (${desc} · MTF Watch List)`;
+        c.watchouts.unshift(`POTENTIAL THREAT TO INVESTORS (WATCH LIST · -2.0 Pts): Current MTF margin book is ${pctStr} of free float (>3.0% danger threshold), creating elevated forced-liquidation & downward spiral risk.`);
+      } else {
+        c.mtf_threat_flag = '';
+      }
+      return c;
+    }
+
     function loadCustomStocks() {
+      COMPANIES_DATA.forEach(applyMtfRatingRule);
       try {
         const raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
-        if (!raw) return;
-        const arr = JSON.parse(raw);
-        if (Array.isArray(arr)) {
-          arr.forEach(item => {
-            if (item && item.ticker && !COMPANIES_DATA.some(x => x.ticker === item.ticker)) {
-              item.isCustomLive = true;
-              COMPANIES_DATA.push(item);
-            }
-          });
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) {
+            arr.forEach(item => {
+              if (item && item.ticker && !COMPANIES_DATA.some(x => x.ticker === item.ticker)) {
+                item.isCustomLive = true;
+                applyMtfRatingRule(item);
+                COMPANIES_DATA.push(item);
+              }
+            });
+          }
         }
       } catch (e) {}
       updateHeaderCounters();
@@ -6283,14 +6511,38 @@
       if (statEl) statEl.textContent = String(total);
       const customLabel = document.getElementById('custom-count-label');
       if (customLabel) customLabel.textContent = String(customCnt);
+
+      const avg = total ? (COMPANIES_DATA.reduce((s, c) => s + Number(c.score || 0), 0) / total).toFixed(1) : '0.0';
+      const avgEl = document.getElementById('stat-avg-score');
+      if (avgEl) avgEl.textContent = avg;
+
+      const gf = COMPANIES_DATA.filter(c => c.promoter_score <= 6.9).length;
+      const wl = COMPANIES_DATA.filter(c => c.mtf_watchlist || Number(c.mtf_float_num) > 3.0).length;
+      const mc = COMPANIES_DATA.filter(c => c.mtf_status === 'Listed').length;
+      const gradeACnt = COMPANIES_DATA.filter(c => {
+        const tok = String(c.grade || '').split(' ')[1] || '';
+        return tok.startsWith('A');
+      }).length;
+
+      const gSumEl = document.getElementById('stat-grade-summary');
+      if (gSumEl) gSumEl.textContent = `${gradeACnt} Grade A/A+ · ${gf} Gov Flags · ${wl} MTF Watch List`;
+      const wlStatEl = document.getElementById('stat-mtf-watch');
+      if (wlStatEl) wlStatEl.textContent = `${wl} Threat Flags (-2.0 Pts)`;
+
+      const sortedTop = [...COMPANIES_DATA].sort((a, b) => (b.score - a.score) || (b.promoter_score - a.promoter_score));
+      const topEl = document.getElementById('stat-top-ranked');
+      if (topEl && sortedTop.length >= 2) {
+        topEl.textContent = `${sortedTop[0].ticker} (${sortedTop[0].score.toFixed(1)}) & ${sortedTop[1].ticker} (${sortedTop[1].score.toFixed(1)})`;
+      }
+
       document.querySelectorAll('.sector-btn').forEach(b => {
         if (b.textContent.startsWith('All (')) {
           b.textContent = `All (${total})`;
         } else if (b.textContent.startsWith('Gov / RPT')) {
-          const gf = COMPANIES_DATA.filter(c => c.promoter_score <= 6.9).length;
           b.textContent = `Gov / RPT Flags (${gf})`;
+        } else if (b.textContent.startsWith('Watch List:')) {
+          b.textContent = `Watch List: MTF >3% (${wl})`;
         } else if (b.textContent.startsWith('MTF Tracked')) {
-          const mc = COMPANIES_DATA.filter(c => c.mtf_status === 'Listed').length;
           b.textContent = `MTF Tracked (${mc})`;
         }
       });
@@ -6313,11 +6565,138 @@
       return false;
     }
 
+    let mtfMobileIndexCache = null;
+
+    async function getMtfMobileIndex() {
+      if (mtfMobileIndexCache) return mtfMobileIndexCache;
+      try {
+        const resp = await fetch('https://indiamtf.com/history/stock/index.json');
+        if (!resp.ok) return {};
+        const data = await resp.json();
+        mtfMobileIndexCache = (data && data.stocks) ? data.stocks : {};
+        return mtfMobileIndexCache;
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function fmtIsoDateClient(s) {
+      if (!s) return '—';
+      const p = String(s).split('-');
+      if (p.length !== 3) return s;
+      const ms = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const mi = parseInt(p[1], 10) - 1;
+      return `${parseInt(p[2], 10)} ${ms[mi] || p[1]} ${p[0]}`;
+    }
+
+    async function analyzeViaIndiaMtfMobile(query) {
+      const stocksMap = await getMtfMobileIndex();
+      const qClean = query.trim().toLowerCase();
+      const entries = Object.values(stocksMap);
+      let match = entries.find(s => String(s.ticker || '').toLowerCase() === qClean);
+      if (!match) match = entries.find(s => String(s.name || '').toLowerCase() === qClean || String(s.dn || '').toLowerCase() === qClean);
+      if (!match) match = entries.find(s => String(s.ticker || '').toLowerCase().startsWith(qClean) || String(s.name || '').toLowerCase().includes(qClean) || String(s.dn || '').toLowerCase().includes(qClean));
+      if (!match || !match.ticker) {
+        throw new Error(`"${query}" not found in IndiaMTF mobile index. Add a free Gemini Key in Live Setup to scan all 5,000+ NSE/BSE filings from mobile.`);
+      }
+      const tick = String(match.ticker).toUpperCase();
+      const resp = await fetch(`https://indiamtf.com/history/stock/${encodeURIComponent(tick)}.json`);
+      if (!resp.ok) throw new Error(`IndiaMTF feed returned ${resp.status} for ${tick}`);
+      const d = await resp.json();
+      const latest = d.latest || {};
+      const win = d.windows || {};
+      const curCr = Number(latest.cr || 0);
+      const peakCr = Number(latest.peak_cr || curCr || 0);
+      const rank = latest.rank ? `#${latest.rank}` : 'Tracked';
+      const closePrice = latest.mc_close || latest.mc || null;
+      const w10 = win['10d'] ? `${win['10d'].pct >= 0 ? '+' : ''}${Number(win['10d'].pct).toFixed(1)}% (10D)` : '';
+      const w30 = win['30d'] ? `${win['30d'].pct >= 0 ? '+' : ''}${Number(win['30d'].pct).toFixed(1)}% (30D)` : '';
+      const series = Array.isArray(d.series) ? d.series : [];
+      let maxQRow = null;
+      series.forEach(r => { if (r && r.q !== undefined && (!maxQRow || Number(r.q) > Number(maxQRow.q))) maxQRow = r; });
+
+      return {
+        ticker: tick,
+        name: d.name || match.dn || match.name || tick,
+        sector: d.industry || d.sector || 'NSE / BSE Listed',
+        score: 7.0,
+        fin_score: 7.0,
+        gov_penalty: 0.0,
+        mtf_penalty: 0.0,
+        mtf_watchlist: false,
+        mtf_threat_flag: '',
+        grade: 'Grade B (Mobile IndiaMTF Live)',
+        promoter_score: 7.5,
+        promoter_grade: 'B+ (Mobile MTF Feed)',
+        pledge_pct: 'Check Screener',
+        rpt_tag: `Rank ${rank} MTF Book · Add Gemini Key for Q2/RPT`,
+        promoter_note: 'Fetched live on mobile directly from IndiaMTF NSE+BSE public API (zero API key required). For full Screener quarterly P&L, promoter pledge, RPTs, and MTF % Free Float, paste a free Gemini API key in Live Setup.',
+        say_to_do: 75.0,
+        say_to_do_status: 'Mobile IndiaMTF Live',
+        revenue_q2: closePrice ? `₹${Number(closePrice).toLocaleString('en-IN')}` : 'See Screener',
+        revenue_yoy: w10 || '+0.0%',
+        revenue_qoq: w30 || '+0.0%',
+        revenue_h1: `Rank ${rank}`,
+        pat_q2: `₹${curCr.toFixed(1)} Cr MTF`,
+        pat_yoy: latest.pct ? `${Number(latest.pct).toFixed(2)}% Bk Share` : '+0.0%',
+        pat_qoq: latest.mc_gap_pct ? `${latest.mc_gap_pct >= 0 ? '+' : ''}${latest.mc_gap_pct}% Gap` : '+0.0%',
+        pat_h1: `Peak ₹${peakCr.toFixed(1)} Cr`,
+        ebitda_margin: `Book ${rank}`,
+        margin_diff: w10 ? `MTF 10D: ${w10}` : 'IndiaMTF Book',
+        filePath: `https://www.screener.in/company/${encodeURIComponent(tick)}/`,
+        isCustomLive: true,
+        mtf_status: 'Listed',
+        mtf_indiamtf_ticker: tick,
+        mtf_current_cr: `₹${curCr.toFixed(1)} Cr`,
+        mtf_current_ui: `₹${Math.round(curCr).toLocaleString('en-IN')} Cr`,
+        mtf_current_num: curCr,
+        mtf_current_qty: latest.q ? `${Number(latest.q).toLocaleString('en-IN')} shares` : '—',
+        mtf_current_date: fmtIsoDateClient(latest.date),
+        mtf_peak_cr: `₹${peakCr.toFixed(1)} Cr`,
+        mtf_peak_ui: `₹${Math.round(peakCr).toLocaleString('en-IN')} Cr`,
+        mtf_peak_num: peakCr,
+        mtf_peak_date: fmtIsoDateClient(latest.peak_date),
+        mtf_max_qty_note: maxQRow ? `${Number(maxQRow.q).toLocaleString('en-IN')} shares (${fmtIsoDateClient(maxQRow.d)})` : 'IndiaMTF History',
+        mtf_float_pct: '—',
+        mtf_float_num: -1.0,
+        free_float_pct: 'Via Screener/Gemini',
+        free_float_mcap: `Book Share ${latest.pct || 0}%`,
+        full_mcap: closePrice ? `Close ₹${closePrice}` : '—',
+        mtf_benchmark_note: `IndiaMTF Book Rank ${rank} · ${latest.days || 0} tracked days`,
+        pillars: {
+          topline: { score: 1.4, max: 2.0, label: `Last Close: ₹${closePrice || 'N/A'} (Open Screener link below for Q2 Revenue)` },
+          bottomline: { score: 1.4, max: 2.0, label: `Current NSE+BSE MTF Book: ₹${curCr.toFixed(1)} Cr (${Number(latest.q || 0).toLocaleString('en-IN')} shares)` },
+          margin: { score: 1.4, max: 2.0, label: `MTF Flows: ${w10 || 'N/A'} | ${w30 || 'N/A'}` },
+          solvency: { score: 1.4, max: 2.0, label: `All-Time Peak MTF: ₹${peakCr.toFixed(1)} Cr on ${fmtIsoDateClient(latest.peak_date)}` },
+          catalysts: { score: 1.4, max: 2.0, label: `Add Free Gemini Key in Setup to compute full Q2 P&L + >3% Float Threat rating` }
+        },
+        guidance_records: [
+          {
+            vector: 'Mobile IndiaMTF Live Margin Book',
+            promise: 'Monitor exchange MTF leverage buildup & peak unwinding risk',
+            reported: `Current MTF ₹${curCr.toFixed(1)} Cr (Rank ${rank}, Date ${fmtIsoDateClient(latest.date)}) vs Peak ₹${peakCr.toFixed(1)} Cr (${fmtIsoDateClient(latest.peak_date)})`,
+            status: 'ACHIEVED'
+          }
+        ],
+        forward_guidance: [
+          { horizon: 'Next Step on Mobile', stmt: 'Tap "Open Source PDF Filing" below to inspect full Screener P&L, or add a free Gemini API Key in Live Setup for automated 5-pillar + >3% MTF Threat scoring.' }
+        ],
+        positives: [
+          `Live IndiaMTF MTF Book: ₹${curCr.toFixed(1)} Cr across ${Number(latest.q || 0).toLocaleString('en-IN')} shares (Rank ${rank})`,
+          `Tracked for ${latest.days || 0} trading sessions on NSE+BSE MTF disclosures`
+        ],
+        watchouts: [
+          'Mobile Zero-Key Mode fetched IndiaMTF book only; add a free Gemini API Key in Live Setup (or run PC Engine) for full Q2 P&L, RPT governance, and MTF % Free Float calculation.'
+        ]
+      };
+    }
+
     function updateEngineBadge() {
       const dot = document.getElementById('engine-dot');
       const lbl = document.getElementById('engine-label');
       const modalSt = document.getElementById('modal-local-status');
       const hasGem = !!(localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+      const isLocalHost = ['localhost', '127.0.0.1', ''].includes(window.location.hostname) || window.location.protocol === 'file:';
       if (localEngineOnline) {
         if (dot) dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
         if (lbl) lbl.textContent = "Live Engine ON";
@@ -6325,11 +6704,11 @@
       } else if (hasGem) {
         if (dot) dot.className = "w-2 h-2 rounded-full bg-sky-400";
         if (lbl) lbl.textContent = "Cloud AI ON";
-        if (modalSt) { modalSt.textContent = "OFFLINE (Using Cloud AI Key)"; modalSt.className = "px-2 py-0.5 rounded text-[10px] font-bold badge-blue"; }
+        if (modalSt) { modalSt.textContent = isLocalHost ? "OFFLINE (Cloud AI Active)" : "PC ONLY (Cloud AI Active)"; modalSt.className = "px-2 py-0.5 rounded text-[10px] font-bold badge-blue"; }
       } else {
-        if (dot) dot.className = "w-2 h-2 rounded-full bg-amber-400";
-        if (lbl) lbl.textContent = "Live Setup";
-        if (modalSt) { modalSt.textContent = "OFFLINE"; modalSt.className = "px-2 py-0.5 rounded text-[10px] font-bold badge-amber"; }
+        if (dot) dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        if (lbl) lbl.textContent = "Mobile Live";
+        if (modalSt) { modalSt.textContent = isLocalHost ? "OFFLINE" : "PC ONLY (Use Mobile Live)"; modalSt.className = "px-2 py-0.5 rounded text-[10px] font-bold badge-amber"; }
       }
     }
 
@@ -6360,22 +6739,32 @@
       if (emptyTitle) emptyTitle.textContent = q ? `"${q}" is not in the 54 pre-audited stocks` : 'No matching results found';
 
       clearTimeout(suggestTimer);
-      if (!localEngineOnline || q.length < 2) {
+      if (q.length < 2) {
         hideSuggestBox();
         return;
       }
       suggestTimer = setTimeout(async () => {
         try {
-          const resp = await fetch(`${LOCAL_ENGINE_URL}/suggest?q=${encodeURIComponent(q)}`);
-          if (!resp.ok) return;
-          const items = await resp.json();
+          let items = [];
+          if (localEngineOnline) {
+            const resp = await fetch(`${LOCAL_ENGINE_URL}/suggest?q=${encodeURIComponent(q)}`);
+            if (resp.ok) items = await resp.json();
+          } else {
+            const stocksMap = await getMtfMobileIndex();
+            const ql = q.toLowerCase();
+            items = Object.values(stocksMap)
+              .filter(s => (s.ticker && s.ticker.toLowerCase().includes(ql)) || (s.name && s.name.toLowerCase().includes(ql)) || (s.dn && s.dn.toLowerCase().includes(ql)))
+              .sort((a, b) => (a.rank || 9999) - (b.rank || 9999))
+              .slice(0, 6)
+              .map(s => ({ name: `${s.dn || s.name} (${s.ticker})`, query: s.ticker }));
+          }
           const box = document.getElementById('liveSuggestBox');
           if (!Array.isArray(items) || items.length === 0) { hideSuggestBox(); return; }
           box.innerHTML = items.slice(0, 6).map(it => {
-            const safeName = (it.name || '').replace(/'/g, "\\'");
-            return `<button type="button" onclick="selectSuggestion('${safeName}')" class="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 flex items-center justify-between">
-              <span class="font-semibold">${it.name}</span>
-              <span class="text-[10px] text-sky-400 font-mono">Analyze &rarr;</span>
+            const qVal = (it.query || it.name || '').replace(/'/g, "\\'");
+            return `<button type="button" onclick="selectSuggestion('${qVal}')" class="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 flex items-center justify-between gap-2">
+              <span class="font-semibold truncate">${it.name}</span>
+              <span class="text-[10px] text-sky-400 font-mono shrink-0">Analyze &rarr;</span>
             </button>`;
           }).join('');
           box.classList.remove('hidden');
@@ -6406,6 +6795,7 @@
 
     async function analyzeViaGemini(query, apiKey) {
       const prompt = `Look up the Indian listed stock "${query}" (NSE/BSE) using Google Search, including https://www.screener.in and https://indiamtf.com.
+IMPORTANT RATING RULE: If IndiaMTF MTF positions exceed 3.0% of free float (mtf_float_num > 3.0), deduct 2.0 points from score, set mtf_penalty=2.0 and mtf_watchlist=true, and flag it as a Potential Threat to Investors under Watch List.
 Return ONLY valid JSON (no markdown code fences) matching this exact schema with real numbers (never fabricate):
 {
   "ticker": "NSE_OR_BSE_SYMBOL",
@@ -6521,14 +6911,13 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
           if (apiKey) {
             stock = await analyzeViaGemini(q, apiKey);
           } else {
-            showLiveStatus('Live Engine offline & no Cloud API key set. Start ScreenerWatcher\start_live_server.bat or paste a Gemini API key in Live Setup.', 'err');
-            openLiveSettings();
-            return;
+            stock = await analyzeViaIndiaMtfMobile(q);
           }
         }
 
         if (!stock || !stock.ticker) throw new Error('Invalid stock payload returned.');
         stock.isCustomLive = true;
+        applyMtfRatingRule(stock);
         // Replace existing custom stock with same ticker if any, else push
         const idx = COMPANIES_DATA.findIndex(x => x.ticker === stock.ticker);
         if (idx >= 0) {
@@ -6592,12 +6981,15 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
         const txt = b.textContent;
         const isMatch = (sec === 'ALL' && txt.startsWith('All')) ||
                         (sec === 'GOV_FLAG' && txt.includes('Gov / RPT')) ||
+                        (sec === 'MTF_WATCHLIST' && txt.includes('Watch List:')) ||
                         (sec === 'MTF_LISTED' && txt.includes('MTF Tracked')) ||
-                        (sec !== 'ALL' && sec !== 'GOV_FLAG' && sec !== 'MTF_LISTED' && b.getAttribute('onclick')?.includes("'" + sec + "'"));
+                        (sec !== 'ALL' && sec !== 'GOV_FLAG' && sec !== 'MTF_WATCHLIST' && sec !== 'MTF_LISTED' && b.getAttribute('onclick')?.includes("'" + sec + "'"));
         if (isMatch) {
           b.className = "sector-btn px-3 py-1.5 rounded-lg font-medium bg-sky-600 text-white transition whitespace-nowrap shadow-sm";
         } else if (txt.includes('Gov / RPT')) {
           b.className = "sector-btn px-3 py-1.5 rounded-lg font-medium bg-rose-950/60 text-rose-300 border border-rose-500/30 hover:bg-rose-900/60 transition whitespace-nowrap";
+        } else if (txt.includes('Watch List:')) {
+          b.className = "sector-btn px-3 py-1.5 rounded-lg font-medium bg-amber-950/60 text-amber-300 border border-amber-500/40 hover:bg-amber-900/60 transition whitespace-nowrap";
         } else if (txt.includes('MTF Tracked')) {
           b.className = "sector-btn px-3 py-1.5 rounded-lg font-medium bg-emerald-950/50 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-900/50 transition whitespace-nowrap";
         } else {
@@ -6638,10 +7030,13 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
           c.sector.toLowerCase().includes(q) ||
           (c.rpt_tag && c.rpt_tag.toLowerCase().includes(q)) ||
           (c.promoter_note && c.promoter_note.toLowerCase().includes(q)) ||
+          (c.mtf_threat_flag && c.mtf_threat_flag.toLowerCase().includes(q)) ||
           (c.mtf_status && c.mtf_status.toLowerCase().includes(q));
         let matchesSector = true;
         if (currentSector === "GOV_FLAG") {
           matchesSector = c.promoter_score <= 6.9;
+        } else if (currentSector === "MTF_WATCHLIST") {
+          matchesSector = Boolean(c.mtf_watchlist) || Number(c.mtf_float_num) > 3.0;
         } else if (currentSector === "MTF_LISTED") {
           matchesSector = c.mtf_status === "Listed";
         } else if (currentSector !== "ALL") {
@@ -6697,26 +7092,34 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
         const patYoYColor = c.pat_yoy.startsWith("+") ? "text-emerald-400" : "text-rose-400";
 
         const pStyle = getPromoterStyle(c.promoter_score);
-        const penBadge = c.gov_penalty > 0
-          ? `<span class="text-[9px] text-rose-400 font-mono block">Fin ${c.fin_score.toFixed(1)} -${c.gov_penalty.toFixed(1)}</span>`
+        const mtfPen = Number(c.mtf_penalty || 0);
+        const isWatch = Boolean(c.mtf_watchlist) || Number(c.mtf_float_num) > 3.0;
+        let penParts = [];
+        if (c.gov_penalty > 0) penParts.push(`-${c.gov_penalty.toFixed(1)}G`);
+        if (mtfPen > 0) penParts.push(`-${mtfPen.toFixed(1)}MTF`);
+        const penBadge = penParts.length > 0
+          ? `<span class="text-[9px] text-rose-400 font-mono block">Fin ${c.fin_score.toFixed(1)} ${penParts.join(' ')}</span>`
           : `<span class="text-[9px] text-slate-500 block">/ 10.0</span>`;
 
-        const floatColor = c.mtf_float_num >= 5.0 ? "text-rose-400 font-bold" : (c.mtf_float_num >= 2.0 ? "text-cyan-400 font-semibold" : "text-slate-300");
+        const floatColor = isWatch ? "text-rose-400 font-bold" : (c.mtf_float_num >= 2.0 ? "text-cyan-400 font-semibold" : "text-slate-300");
         const floatBadge = (c.mtf_float_pct && c.mtf_float_pct !== "—")
-          ? `<span class="${floatColor}">${c.mtf_float_pct} Float</span>`
+          ? `<span class="${floatColor}">${c.mtf_float_pct} Float${isWatch ? ' ⚠' : ''}</span>`
           : `<span class="text-slate-500">— Float</span>`;
+        const watchPill = isWatch
+          ? `<div class="mt-1"><span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-950/70 text-rose-300 border border-rose-500/40">WATCH LIST · POTENTIAL THREAT (-2.0)</span></div>`
+          : ``;
         const mtfHtml = c.mtf_status === "Listed"
           ? `<div class="font-bold text-white">${c.mtf_current_cr} <span class="text-[10px] font-medium">&middot; ${floatBadge}</span></div>
-             <div class="text-[10px] text-slate-400 mt-0.5"><span class="text-sky-400">${c.mtf_current_date}</span> &middot; <span class="text-amber-400/90">Peak: ${c.mtf_peak_cr} (${c.mtf_peak_date})</span></div>`
+             <div class="text-[10px] text-slate-400 mt-0.5"><span class="text-sky-400">${c.mtf_current_date}</span> &middot; <span class="text-amber-400/90">Peak: ${c.mtf_peak_cr} (${c.mtf_peak_date})</span></div>${watchPill}`
           : `<span class="text-[11px] text-slate-500 italic">Not Listed (MTF)</span>`;
 
         return `
-          <tr class="hover:bg-slate-800/40 transition">
+          <tr class="${isWatch ? 'bg-rose-950/10 hover:bg-rose-950/20' : 'hover:bg-slate-800/40'} transition">
             <td class="py-3 px-3 text-slate-500 font-mono text-[11px]">${idx + 1}</td>
             <td class="py-3 px-3">
               <div class="font-bold text-white text-[13px]">${c.name}</div>
-              <div class="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
-                <span class="font-mono text-sky-400 bg-sky-500/10 px-1 py-0.2 rounded border border-sky-500/20">${c.ticker}</span>${c.isCustomLive ? `<span class="font-mono text-[9px] text-purple-300 bg-purple-500/20 px-1 rounded border border-purple-500/30">LIVE</span>` : ``}
+              <div class="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
+                <span class="font-mono text-sky-400 bg-sky-500/10 px-1 py-0.2 rounded border border-sky-500/20">${c.ticker}</span>${c.isCustomLive ? `<span class="font-mono text-[9px] text-purple-300 bg-purple-500/20 px-1 rounded border border-purple-500/30">LIVE</span>` : ``}${isWatch ? `<span class="font-mono text-[9px] text-amber-300 bg-amber-500/20 px-1 rounded border border-amber-500/40" title="MTF >3% of Free Float: Potential Threat to Investors (-2.0 pts)">WATCH LIST</span>` : ``}
               </div>
             </td>
             <td class="py-3 px-3 text-slate-300 text-[11px]">${c.sector}</td>
@@ -6767,13 +7170,17 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
         const scoreColor = c.score >= 8.5 ? "text-emerald-400" : (c.score >= 7.0 ? "text-sky-400" : (c.score >= 6.0 ? "text-amber-400" : "text-rose-400"));
         const gradeBadge = c.grade.includes("A+") ? "badge-green" : (c.grade.includes("A") ? "badge-blue" : (c.grade.includes("B") ? "badge-amber" : "badge-red"));
         const pStyle = getPromoterStyle(c.promoter_score);
+        const isWatch = Boolean(c.mtf_watchlist) || Number(c.mtf_float_num) > 3.0;
 
         return `
-          <div class="bg-slate-800/40 border border-slate-700/60 rounded-xl p-4 sm:p-5 hover:border-sky-500/50 transition flex flex-col justify-between shadow-lg min-w-0">
+          <div class="${isWatch ? 'bg-rose-950/15 border-rose-500/40' : 'bg-slate-800/40 border-slate-700/60'} border rounded-xl p-4 sm:p-5 hover:border-sky-500/50 transition flex flex-col justify-between shadow-lg min-w-0">
             <div>
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                  <span class="font-mono text-xs text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded border border-sky-500/20">${c.ticker}</span>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-mono text-xs text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded border border-sky-500/20">${c.ticker}</span>
+                    ${isWatch ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-950/80 text-rose-300 border border-rose-500/40">WATCH LIST · THREAT (-2.0)</span>` : ``}
+                  </div>
                   <h3 class="text-base font-black text-white mt-1.5 truncate">${c.name}</h3>
                   <div class="text-xs text-slate-400">${c.sector}</div>
                 </div>
@@ -6856,8 +7263,13 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
         : (c.promoter_score <= 7.2
           ? "mb-5 p-3.5 rounded-lg border text-xs bg-amber-950/20 border-amber-500/30"
           : "mb-5 p-3.5 rounded-lg border text-xs bg-emerald-950/20 border-emerald-500/30");
-      document.getElementById('modal-fin-breakdown').textContent = c.gov_penalty > 0
-        ? `Fin ${c.fin_score.toFixed(1)} - Gov Penalty ${c.gov_penalty.toFixed(1)} = ${c.score.toFixed(1)}`
+      const mtfP = Number(c.mtf_penalty || 0);
+      const govP = Number(c.gov_penalty || 0);
+      let bdParts = [`Fin ${c.fin_score.toFixed(1)}`];
+      if (govP > 0) bdParts.push(`- ${govP.toFixed(1)} Gov`);
+      if (mtfP > 0) bdParts.push(`- ${mtfP.toFixed(1)} MTF Threat`);
+      document.getElementById('modal-fin-breakdown').textContent = bdParts.length > 1
+        ? `${bdParts.join(' ')} = ${c.score.toFixed(1)}`
         : `Fin ${c.fin_score.toFixed(1)} (0.0 Penalty)`;
       document.getElementById('modal-pledge-badge').textContent = `Pledge: ${c.pledge_pct}`;
       const rptEl = document.getElementById('modal-rpt-tag');
@@ -6865,7 +7277,16 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
       rptEl.className = "font-semibold mb-1 " + pStyle.text;
       document.getElementById('modal-promoter-note').textContent = c.promoter_note;
 
-      // MTF box
+      // MTF box & >3% Watch List Threat Alert
+      const mtfBanner = document.getElementById('modal-mtf-threat-banner');
+      if (mtfBanner) {
+        if (c.mtf_watchlist || Number(c.mtf_float_num) > 3.0) {
+          mtfBanner.textContent = `⚠ POTENTIAL THREAT TO INVESTORS (WATCH LIST): MTF is ${c.mtf_float_pct} of free float (>3.0% threshold). -2.0 points deducted from main score.`;
+          mtfBanner.classList.remove('hidden');
+        } else {
+          mtfBanner.classList.add('hidden');
+        }
+      }
       const mtfStatusEl = document.getElementById('modal-mtf-status');
       if (c.mtf_status === "Listed") {
         mtfStatusEl.textContent = c.mtf_indiamtf_ticker ? `Listed (${c.mtf_indiamtf_ticker})` : "Listed";
