@@ -457,8 +457,8 @@
         <button onclick="closeAuthModal()" id="btn-close-auth" class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800 text-xs">✕</button>
       </div>
 
-      <div class="mt-3 flex items-center justify-between text-[11px] bg-slate-950/70 px-3 py-2 rounded-lg border border-slate-800">
-        <span class="text-slate-400">Auth Mode:</span>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-1 text-[11px] bg-slate-950/70 px-3 py-2 rounded-lg border border-slate-800">
+        <span class="text-slate-400">Session (30m Idle Timeout):</span>
         <span id="auth-backend-badge" class="font-bold text-amber-400">Checking backend...</span>
       </div>
 
@@ -7416,6 +7416,11 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
     const AUTH_TOKEN_KEY = 'earnings_hub_auth_token_v1';
     const CLOUD_CFG_KEY = 'earnings_hub_cloud_cfg_v1';
     const PREVIEW_USER_KEY = 'earnings_hub_preview_user_v1';
+    const LAST_ACTIVITY_KEY = 'earnings_hub_last_activity_v1';
+    const SESSION_CACHE_KEY = 'earnings_hub_session_cache_v1';
+    const TAB_COUNTED_KEY = 'earnings_hub_tab_counted_v1';
+    const INACTIVITY_LIMIT_MS = 30 * 60 * 1000; // 30 minutes inactivity timeout
+
     let currentUser = null;
     let authTab = 'login';
     let pendingVerifyEmail = '';
@@ -7423,6 +7428,9 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
     let firebaseAuth = null;
     let firebaseDb = null;
     let heartbeatTimer = null;
+    let inactivityWatchdog = null;
+    let lastActivityWriteMs = 0;
+    let activityListenersBound = false;
     let lastAdminUsersList = [];
 
     const DEFAULT_FIREBASE_CONFIG = {
@@ -7434,6 +7442,64 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
       appId: "1:232192685696:web:3cc69b63e476ea85479865",
       measurementId: "G-TM57WLMRNN"
     };
+
+    function isSessionTimedOut() {
+      const last = Number(localStorage.getItem(LAST_ACTIVITY_KEY) || 0);
+      return last > 0 && (Date.now() - last) > INACTIVITY_LIMIT_MS;
+    }
+
+    function touchActivity(force = false) {
+      if (!force && !currentUser) return;
+      const now = Date.now();
+      if (!force && (now - lastActivityWriteMs) < 5000) return;
+      lastActivityWriteMs = now;
+      try { localStorage.setItem(LAST_ACTIVITY_KEY, String(now)); } catch (e) {}
+    }
+
+    function saveSessionCache(u) {
+      try {
+        if (u) localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(u));
+      } catch (e) {}
+    }
+
+    function clearSessionStorageAll() {
+      try {
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        localStorage.removeItem(LAST_ACTIVITY_KEY);
+        localStorage.removeItem(SESSION_CACHE_KEY);
+        localStorage.removeItem(PREVIEW_USER_KEY);
+        sessionStorage.removeItem(PREVIEW_USER_KEY);
+        sessionStorage.removeItem(TAB_COUNTED_KEY);
+      } catch (e) {}
+    }
+
+    function bindActivityWatchers() {
+      if (!activityListenersBound) {
+        activityListenersBound = true;
+        ['click', 'keydown', 'touchstart', 'pointerdown', 'scroll'].forEach(evt => {
+          window.addEventListener(evt, () => {
+            if (currentUser) {
+              if (isSessionTimedOut()) {
+                signOutUser('Session logged out due to 30 minutes of inactivity. Please sign in again.');
+              } else {
+                touchActivity(false);
+              }
+            }
+          }, { passive: true });
+        });
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && currentUser && isSessionTimedOut()) {
+            signOutUser('Session logged out due to 30 minutes of inactivity. Please sign in again.');
+          }
+        });
+      }
+      clearInterval(inactivityWatchdog);
+      inactivityWatchdog = setInterval(() => {
+        if (currentUser && isSessionTimedOut()) {
+          signOutUser('Session logged out due to 30 minutes of inactivity. Please sign in again.');
+        }
+      }, 30000);
+    }
 
     function getCloudCfg() {
       try {
@@ -7460,6 +7526,7 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
           }
           firebaseAuth = firebase.auth();
           firebaseDb = firebase.firestore();
+          firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
           return true;
         } catch (e) {
           console.warn('Firebase init error:', e);
@@ -7512,13 +7579,119 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
       }
     }
 
+    async function applyFirebaseUser(fbUser) {
+      if (!fbUser) return false;
+      if (isSessionTimedOut()) {
+        clearSessionStorageAll();
+        if (firebaseAuth) firebaseAuth.signOut().catch(() => {});
+        currentUser = null;
+        updateAuthUI();
+        openAuthModal('Session logged out due to 30 minutes of inactivity. Please sign in again.');
+        return false;
+      }
+
+      await fbUser.reload().catch(() => {});
+      const isGoogleOAuth = fbUser.providerData.some(p => p.providerId === 'google.com');
+      const isGmail = isGoogleOAuth || (fbUser.email || '').toLowerCase().endsWith('@gmail.com');
+      if (!fbUser.emailVerified && !isGoogleOAuth) {
+        pendingVerifyEmail = fbUser.email || '';
+        showVerifyPanel('Verification link sent to your email. Click the link in your inbox, then click "Verify Email & Enter".', false);
+        openAuthModal();
+        return false;
+      }
+
+      if (!localStorage.getItem(LAST_ACTIVITY_KEY)) touchActivity(true);
+
+      const cfg2 = getCloudCfg();
+      const isAdm = (fbUser.email || '').toLowerCase() === (cfg2.adminEmail || 'chauhanvj@gmail.com').toLowerCase();
+      let totSec = 0;
+      if (firebaseDb) {
+        try {
+          const ref = firebaseDb.collection('dashboard_users').doc(fbUser.uid);
+          const snap = await ref.get();
+          if (snap.exists) totSec = snap.data().totalSeconds || 0;
+          const alreadyCounted = Boolean(sessionStorage.getItem(TAB_COUNTED_KEY));
+          const payload = {
+            email: fbUser.email,
+            name: fbUser.displayName || fbUser.email.split('@')[0],
+            provider: isGmail ? 'gmail' : 'email',
+            emailVerified: true,
+            isAdmin: isAdm,
+            lastLoginAt: firebase.firestore.FieldValue.serverTimestamp(),
+            lastActiveAt: firebase.firestore.FieldValue.serverTimestamp()
+          };
+          if (!snap.exists) payload.totalSeconds = 0;
+          if (!alreadyCounted) {
+            payload.sessionCount = firebase.firestore.FieldValue.increment(1);
+            sessionStorage.setItem(TAB_COUNTED_KEY, '1');
+          }
+          await ref.set(payload, { merge: true });
+        } catch (e) {}
+      }
+      currentUser = {
+        uid: fbUser.uid,
+        email: fbUser.email,
+        name: fbUser.displayName || fbUser.email.split('@')[0],
+        auth_provider: isGmail ? 'gmail' : 'email',
+        verified: true,
+        is_admin: isAdm,
+        total_seconds: totSec,
+        mode: 'firebase'
+      };
+      saveSessionCache(currentUser);
+      closeAuthModal();
+      updateAuthUI();
+      startHeartbeat();
+      return true;
+    }
+
+    function waitForInitialFirebaseAuth(auth) {
+      return new Promise(resolve => {
+        let settled = false;
+        const tid = setTimeout(() => {
+          if (!settled) { settled = true; resolve(auth.currentUser || null); }
+        }, 3500);
+        const unsub = auth.onAuthStateChanged(u => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(tid);
+            unsub();
+            resolve(u || null);
+          }
+        });
+      });
+    }
+
     async function initAuthSystem() {
       initFirebaseIfConfigured();
+      bindActivityWatchers();
       const cfg = getCloudCfg();
       document.getElementById('cfgAdminEmail').value = cfg.adminEmail || 'chauhanvj@gmail.com';
       if (cfg.firebase) document.getElementById('cfgFirebaseJson').value = JSON.stringify(cfg.firebase);
       if (cfg.googleClientId) document.getElementById('cfgGoogleClientId').value = cfg.googleClientId;
       if (cfg.adminPasskey) document.getElementById('cfgAdminPasskey').value = cfg.adminPasskey;
+
+      // Enforce 30-minute inactivity expiration across refreshes before restoring any session
+      if (isSessionTimedOut()) {
+        clearSessionStorageAll();
+        if (firebaseAuth) firebaseAuth.signOut().catch(() => {});
+        currentUser = null;
+        updateAuthUI();
+        if (firebaseAuth) {
+          firebaseAuth.onAuthStateChanged(fbUser => { if (fbUser) applyFirebaseUser(fbUser); });
+        }
+        openAuthModal('Session logged out due to 30 minutes of inactivity. Please sign in again.');
+        return;
+      }
+
+      // Optimistically restore cached active session (<30m idle) so refresh never flashes login gate
+      try {
+        const cachedRaw = localStorage.getItem(SESSION_CACHE_KEY);
+        if (cachedRaw && localStorage.getItem(LAST_ACTIVITY_KEY)) {
+          currentUser = JSON.parse(cachedRaw);
+          updateAuthUI();
+        }
+      } catch (e) {}
 
       // 1. Check Local Engine Session
       if (localEngineOnline) {
@@ -7532,6 +7705,9 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
               const p = await resp.json();
               if (p.ok && p.user) {
                 currentUser = p.user;
+                touchActivity(true);
+                saveSessionCache(currentUser);
+                closeAuthModal();
                 updateAuthUI();
                 startHeartbeat();
                 return;
@@ -7541,78 +7717,64 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
         }
       }
 
-      // 2. Check Firebase Session if configured
+      // 2. Await Firebase Session Restoration (IndexedDB + mobile redirect return) BEFORE gating!
       if (firebaseAuth) {
+        try {
+          const redir = await firebaseAuth.getRedirectResult().catch(() => null);
+          if (redir && redir.user) {
+            touchActivity(true);
+            await applyFirebaseUser(redir.user);
+          }
+        } catch (e) {}
+
+        const initialFbUser = await waitForInitialFirebaseAuth(firebaseAuth);
+        if (initialFbUser) {
+          await applyFirebaseUser(initialFbUser);
+        } else if (currentUser && currentUser.mode !== 'preview') {
+          // Firebase confirmed user is signed out (and not in Owner Preview)
+          currentUser = null;
+          clearSessionStorageAll();
+        }
+
+        // Ongoing listener for fresh sign-ins or external sign-outs
         firebaseAuth.onAuthStateChanged(async fbUser => {
           if (fbUser) {
-            await fbUser.reload().catch(() => {});
-            const isGoogleOAuth = fbUser.providerData.some(p => p.providerId === 'google.com');
-            const isGmail = isGoogleOAuth || (fbUser.email || '').toLowerCase().endsWith('@gmail.com');
-            if (!fbUser.emailVerified && !isGoogleOAuth) {
-              pendingVerifyEmail = fbUser.email || '';
-              showVerifyPanel('Verification link sent to your email. Click the link in your inbox, then click "Verify Email & Enter".', false);
-              openAuthModal();
-              return;
-            }
-            const cfg2 = getCloudCfg();
-            const isAdm = (fbUser.email || '').toLowerCase() === (cfg2.adminEmail || 'chauhanvj@gmail.com').toLowerCase();
-            let totSec = 0;
-            if (firebaseDb) {
-              try {
-                const ref = firebaseDb.collection('dashboard_users').doc(fbUser.uid);
-                const snap = await ref.get();
-                if (snap.exists) totSec = snap.data().totalSeconds || 0;
-                const payload = {
-                  email: fbUser.email,
-                  name: fbUser.displayName || fbUser.email.split('@')[0],
-                  provider: isGmail ? 'gmail' : 'email',
-                  emailVerified: true,
-                  isAdmin: isAdm,
-                  lastLoginAt: firebase.firestore.FieldValue.serverTimestamp(),
-                  lastActiveAt: firebase.firestore.FieldValue.serverTimestamp(),
-                  sessionCount: firebase.firestore.FieldValue.increment(1)
-                };
-                if (!snap.exists) payload.totalSeconds = 0;
-                await ref.set(payload, { merge: true });
-              } catch (e) {}
-            }
-            currentUser = {
-              uid: fbUser.uid,
-              email: fbUser.email,
-              name: fbUser.displayName || fbUser.email.split('@')[0],
-              auth_provider: isGmail ? 'gmail' : 'email',
-              verified: true,
-              is_admin: isAdm,
-              total_seconds: totSec,
-              mode: 'firebase'
-            };
-            closeAuthModal();
-            updateAuthUI();
-            startHeartbeat();
+            await applyFirebaseUser(fbUser);
           }
         });
       }
 
-      // 3. Fallback preview user if explicitly entered earlier
-      try {
-        const prevRaw = sessionStorage.getItem(PREVIEW_USER_KEY);
-        if (prevRaw && !currentUser) {
-          currentUser = JSON.parse(prevRaw);
-          updateAuthUI();
-          startHeartbeat();
-          return;
-        }
-      } catch (e) {}
+      // 3. Fallback persistent Owner Preview (<30m idle)
+      if (!currentUser) {
+        try {
+          const prevRaw = localStorage.getItem(PREVIEW_USER_KEY) || sessionStorage.getItem(PREVIEW_USER_KEY);
+          if (prevRaw && !isSessionTimedOut()) {
+            currentUser = JSON.parse(prevRaw);
+            saveSessionCache(currentUser);
+            updateAuthUI();
+            startHeartbeat();
+            return;
+          }
+        } catch (e) {}
+      }
 
       updateAuthUI();
-      // Show login gate if neither local nor firebase user is signed in yet
       if (!currentUser && (localEngineOnline || firebaseAuth)) {
         openAuthModal();
       }
     }
 
-    function openAuthModal() {
+    function openAuthModal(infoMsg = '') {
       updateAuthUI();
+      const errBox = document.getElementById('auth-error-box');
+      if (errBox) {
+        if (infoMsg) {
+          errBox.textContent = infoMsg;
+          errBox.classList.remove('hidden');
+        } else {
+          errBox.classList.add('hidden');
+        }
+      }
       document.getElementById('authModal').classList.remove('hidden');
     }
 
@@ -7648,10 +7810,22 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
       document.getElementById('auth-error-box').classList.add('hidden');
       if (firebaseAuth) {
         try {
+          await firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+          touchActivity(true);
           const provider = new firebase.auth.GoogleAuthProvider();
           await firebaseAuth.signInWithPopup(provider);
           return;
         } catch (err) {
+          if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+            try {
+              const provider = new firebase.auth.GoogleAuthProvider();
+              await firebaseAuth.signInWithRedirect(provider);
+              return;
+            } catch (rErr) {
+              showAuthError(rErr.message);
+              return;
+            }
+          }
           showAuthError(err.message);
           return;
         }
@@ -7671,6 +7845,8 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
               if (!r.ok || !data.ok) { showAuthError(data.error || 'Google sign-in failed'); return; }
               localStorage.setItem(AUTH_TOKEN_KEY, data.token);
               currentUser = data.user;
+              touchActivity(true);
+              saveSessionCache(currentUser);
               closeAuthModal();
               updateAuthUI();
               startHeartbeat();
@@ -7683,7 +7859,6 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
           return;
         }
       }
-      // Helpful guidance for Gmail users
       switchAuthTab('register');
       document.getElementById('authEmail').focus();
       showAuthError('To use 1-Click Google Popup, add Firebase Config (for GitHub Pages) or Google Client ID in Owner Setup below. Or register directly with your @gmail.com address below + verify OTP!');
@@ -7707,6 +7882,8 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
 
       if (firebaseAuth) {
         try {
+          await firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+          touchActivity(true);
           if (authTab === 'register') {
             const cred = await firebaseAuth.createUserWithEmailAndPassword(email, password);
             if (name) await cred.user.updateProfile({ displayName: name });
@@ -7753,6 +7930,8 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
           }
           localStorage.setItem(AUTH_TOKEN_KEY, data.token);
           currentUser = data.user;
+          touchActivity(true);
+          saveSessionCache(currentUser);
           closeAuthModal();
           updateAuthUI();
           startHeartbeat();
@@ -7763,7 +7942,7 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
         }
       }
 
-      showAuthError('No Auth Backend connected. Start ScreenerWatcher\\start_live_server.bat OR add Firebase Config in Owner Setup below.');
+      showAuthError('No Auth Backend connected. Start ScreenerWatcher\start_live_server.bat OR add Firebase Config in Owner Setup below.');
     }
 
     async function resendVerification() {
@@ -7789,7 +7968,8 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
           showAuthError('Email link not clicked yet. Please check your Gmail/inbox (and Spam folder) and click the verification link first.');
           return;
         }
-        window.location.reload();
+        touchActivity(true);
+        await applyFirebaseUser(firebaseAuth.currentUser);
         return;
       }
 
@@ -7806,6 +7986,8 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
           if (!r.ok || !data.ok) { showAuthError(data.error || 'Verification failed.'); return; }
           localStorage.setItem(AUTH_TOKEN_KEY, data.token);
           currentUser = data.user;
+          touchActivity(true);
+          saveSessionCache(currentUser);
           closeAuthModal();
           updateAuthUI();
           startHeartbeat();
@@ -7848,27 +8030,33 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
         total_seconds: 0,
         mode: 'preview'
       };
-      sessionStorage.setItem(PREVIEW_USER_KEY, JSON.stringify(currentUser));
+      touchActivity(true);
+      localStorage.setItem(PREVIEW_USER_KEY, JSON.stringify(currentUser));
+      saveSessionCache(currentUser);
       closeAuthModal();
       updateAuthUI();
       startHeartbeat();
     }
 
-    function signOutUser() {
+    function signOutUser(reasonMsg = '') {
       clearInterval(heartbeatTimer);
-      localStorage.removeItem(AUTH_TOKEN_KEY);
-      sessionStorage.removeItem(PREVIEW_USER_KEY);
+      clearSessionStorageAll();
       if (firebaseAuth && firebaseAuth.currentUser) {
         firebaseAuth.signOut().catch(() => {});
       }
       currentUser = null;
       updateAuthUI();
-      openAuthModal();
+      openAuthModal(reasonMsg);
     }
 
     async function sendUsageHeartbeat(deltaSecs = 15, stockTicker = '') {
       if (!currentUser || document.visibilityState === 'hidden') return;
+      if (isSessionTimedOut()) {
+        signOutUser('Session logged out due to 30 minutes of inactivity. Please sign in again.');
+        return;
+      }
       currentUser.total_seconds = (currentUser.total_seconds || 0) + deltaSecs;
+      saveSessionCache(currentUser);
       const tm = document.getElementById('user-pill-time');
       if (tm) tm.textContent = formatSecs(currentUser.total_seconds);
 
@@ -7897,7 +8085,7 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
           } catch (e) {}
         }
       } else if (currentUser.mode === 'preview') {
-        sessionStorage.setItem(PREVIEW_USER_KEY, JSON.stringify(currentUser));
+        localStorage.setItem(PREVIEW_USER_KEY, JSON.stringify(currentUser));
       }
     }
 
@@ -7906,9 +8094,10 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
       heartbeatTimer = setInterval(() => sendUsageHeartbeat(15, ''), 15000);
     }
 
-    // Track stock views automatically when opening Deep Dive Modal
+    // Track stock views + mark genuine user activity when opening Deep Dive Modal or searching
     const _origOpenDetail = openDetail;
     openDetail = function(ticker) {
+      touchActivity(true);
       _origOpenDetail(ticker);
       sendUsageHeartbeat(1, ticker);
     };
