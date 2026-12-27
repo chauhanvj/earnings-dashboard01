@@ -50,9 +50,10 @@
         <!-- User Session Pill -->
         <div id="user-pill" class="hidden flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-xs">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <div class="max-w-[140px] sm:max-w-[200px] truncate">
+          <div class="max-w-[155px] sm:max-w-[230px] truncate">
             <span id="user-pill-name" class="font-bold text-white"></span>
             <span id="user-pill-time" class="text-[10px] text-sky-400 font-mono ml-1">0m</span>
+            <span id="sync-status-badge" class="hidden text-[9px] text-emerald-400 font-semibold ml-1" title="Synced across PC &amp; Android">&#9729; Synced</span>
           </div>
           <button onclick="openAdminAnalytics()" id="btn-admin-panel" class="hidden px-2 py-1 rounded bg-purple-600/30 hover:bg-purple-600/50 text-purple-300 border border-purple-500/40 font-bold text-[10px] transition whitespace-nowrap">
             Admin Users
@@ -169,7 +170,7 @@
       <!-- Sort Filter -->
       <div class="flex items-center gap-2 w-full md:w-auto">
         <span class="text-xs text-slate-400 whitespace-nowrap">Sort:</span>
-        <select id="sortSelect" onchange="renderDashboard()" class="w-full md:w-auto bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:border-sky-500">
+        <select id="sortSelect" onchange="renderDashboard(); if (typeof scheduleCloudSyncPush === 'function') scheduleCloudSyncPush();" class="w-full md:w-auto bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-2 focus:outline-none focus:border-sky-500">
           <option value="score_desc">Net Score (High to Low)</option>
           <option value="promoter_desc">Promoter Score (High to Low)</option>
           <option value="promoter_asc">Promoter Risk (Low to High)</option>
@@ -6496,12 +6497,46 @@
       updateHeaderCounters();
     }
 
-    function saveCustomStocks() {
+    let isApplyingCloudSync = false;
+    let cloudSyncUnsub = null;
+    let cloudUserDocUnsub = null;
+    let cloudSyncPushTimer = null;
+
+    function isBetterStockEntry(a, b) {
+      const scoreInfo = x => (x && x.revenue_q2 && x.revenue_q2 !== 'See Screener' ? 2 : 0) + (x && x.mtf_float_num > 0 ? 1 : 0);
+      return scoreInfo(a) >= scoreInfo(b);
+    }
+
+    function mergeCustomStocksList(cloudList) {
+      if (!Array.isArray(cloudList)) return false;
+      let changed = false;
+      cloudList.forEach(item => {
+        if (!item || !item.ticker) return;
+        item.isCustomLive = true;
+        applyMtfRatingRule(item);
+        const existingIdx = COMPANIES_DATA.findIndex(x => x.ticker === item.ticker);
+        if (existingIdx < 0) {
+          COMPANIES_DATA.push(item);
+          changed = true;
+        } else if (COMPANIES_DATA[existingIdx].isCustomLive && isBetterStockEntry(item, COMPANIES_DATA[existingIdx])) {
+          if (JSON.stringify(COMPANIES_DATA[existingIdx]) !== JSON.stringify(item)) {
+            COMPANIES_DATA[existingIdx] = item;
+            changed = true;
+          }
+        }
+      });
+      return changed;
+    }
+
+    function saveCustomStocks(skipCloudPush = false) {
       try {
         const customOnly = COMPANIES_DATA.filter(x => x.isCustomLive);
         localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(customOnly));
       } catch (e) {}
       updateHeaderCounters();
+      if (!skipCloudPush && !isApplyingCloudSync && typeof scheduleCloudSyncPush === 'function') {
+        scheduleCloudSyncPush();
+      }
     }
 
     function updateHeaderCounters() {
@@ -6738,6 +6773,9 @@
       if (emptyBtnLbl) emptyBtnLbl.textContent = q ? `Analyze "${q}" Live` : 'Analyze Stock Live';
       if (emptyTitle) emptyTitle.textContent = q ? `"${q}" is not in the 54 pre-audited stocks` : 'No matching results found';
 
+      if (!isApplyingCloudSync && typeof scheduleCloudSyncPush === 'function') {
+        scheduleCloudSyncPush();
+      }
       clearTimeout(suggestTimer);
       if (q.length < 2) {
         hideSuggestBox();
@@ -6961,6 +6999,7 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
       }
       document.getElementById('gemini-key-msg').classList.remove('hidden');
       updateEngineBadge();
+      if (typeof scheduleCloudSyncPush === 'function') scheduleCloudSyncPush({}, true);
     }
 
     function clearCustomStocks() {
@@ -6970,6 +7009,7 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
       }
       updateHeaderCounters();
       renderDashboard();
+      if (typeof scheduleCloudSyncPush === 'function') scheduleCloudSyncPush({ customStocksJson: '[]' }, true);
     }
 
     let currentSector = "ALL";
@@ -6997,6 +7037,9 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
         }
       });
       renderDashboard();
+      if (!isApplyingCloudSync && typeof scheduleCloudSyncPush === 'function') {
+        scheduleCloudSyncPush();
+      }
     }
 
     function switchView(view) {
@@ -7642,6 +7685,7 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
       closeAuthModal();
       updateAuthUI();
       startHeartbeat();
+      startUserCloudSync(fbUser);
       return true;
     }
 
@@ -8038,7 +8082,167 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
       startHeartbeat();
     }
 
+    function stopUserCloudSync() {
+      clearTimeout(cloudSyncPushTimer);
+      if (typeof cloudSyncUnsub === 'function') { try { cloudSyncUnsub(); } catch (e) {} }
+      if (typeof cloudUserDocUnsub === 'function') { try { cloudUserDocUnsub(); } catch (e) {} }
+      cloudSyncUnsub = null;
+      cloudUserDocUnsub = null;
+      const sb = document.getElementById('sync-status-badge');
+      if (sb) sb.classList.add('hidden');
+    }
+
+    function buildSyncStatePayload(overrides = {}) {
+      if (!currentUser || !currentUser.email) return null;
+      let customOnly = COMPANIES_DATA.filter(x => x.isCustomLive);
+      let customStr = JSON.stringify(customOnly);
+      while (customStr.length > 450000 && customOnly.length > 1) {
+        customOnly = customOnly.slice(1);
+        customStr = JSON.stringify(customOnly);
+      }
+      if (customStr.length > 450000) customStr = '[]';
+
+      const gemKey = String(localStorage.getItem(GEMINI_KEY_STORAGE) || '').slice(0, 250);
+      const qStr = String(document.getElementById('searchInput')?.value || '').slice(0, 120);
+      const sortVal = String(document.getElementById('sortSelect')?.value || 'score_desc').slice(0, 40);
+      const viewVal = currentView === 'cards' ? 'cards' : 'table';
+      const secVal = String(currentSector || 'ALL').slice(0, 100);
+
+      const base = {
+        email: currentUser.email,
+        customStocksJson: customStr,
+        sectorFilter: secVal,
+        sortBy: sortVal,
+        viewMode: viewVal,
+        searchQuery: qStr,
+        geminiKey: gemKey,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+      if (currentUser.last_stock) base.lastStock = String(currentUser.last_stock).slice(0, 32);
+      return Object.assign(base, overrides);
+    }
+
+    async function pushCloudSyncState(overrides = {}) {
+      if (!firebaseDb || !currentUser || currentUser.mode !== 'firebase' || !currentUser.uid) return;
+      const payload = buildSyncStatePayload(overrides);
+      if (!payload) return;
+      try {
+        await firebaseDb.collection('dashboard_users').doc(currentUser.uid).collection('sync').doc('state').set(payload, { merge: true });
+        const sb = document.getElementById('sync-status-badge');
+        if (sb) { sb.textContent = '☁ Synced'; sb.classList.remove('hidden'); }
+      } catch (e) {}
+    }
+
+    function scheduleCloudSyncPush(overrides = {}, immediate = false) {
+      if (isApplyingCloudSync || !firebaseDb || !currentUser || currentUser.mode !== 'firebase') return;
+      clearTimeout(cloudSyncPushTimer);
+      cloudSyncPushTimer = setTimeout(() => pushCloudSyncState(overrides), immediate ? 50 : 600);
+    }
+
+    function startUserCloudSync(fbUser) {
+      if (!firebaseDb || !fbUser || !fbUser.uid) return;
+      stopUserCloudSync();
+
+      // 1. Live User Doc Listener (keeps cumulative hours synced across PC + Android in real time)
+      cloudUserDocUnsub = firebaseDb.collection('dashboard_users').doc(fbUser.uid).onSnapshot(snap => {
+        if (!snap.exists || !currentUser) return;
+        const d = snap.data() || {};
+        if (typeof d.totalSeconds === 'number' && d.totalSeconds > (currentUser.total_seconds || 0)) {
+          currentUser.total_seconds = d.totalSeconds;
+          saveSessionCache(currentUser);
+          const tm = document.getElementById('user-pill-time');
+          if (tm) tm.textContent = formatSecs(currentUser.total_seconds);
+        }
+        if (d.lastStock) currentUser.last_stock = d.lastStock;
+      }, () => {});
+
+      // 2. Live Cross-Device Sync State Listener (searched stocks, Gemini key, filter/sort/search)
+      const syncRef = firebaseDb.collection('dashboard_users').doc(fbUser.uid).collection('sync').doc('state');
+      let initialSyncChecked = false;
+      cloudSyncUnsub = syncRef.onSnapshot(snap => {
+        const sb = document.getElementById('sync-status-badge');
+        if (sb) { sb.textContent = '☁ Synced'; sb.classList.remove('hidden'); }
+
+        if (!snap.exists) {
+          if (!initialSyncChecked) {
+            initialSyncChecked = true;
+            pushCloudSyncState();
+          }
+          return;
+        }
+        initialSyncChecked = true;
+        if (snap.metadata && snap.metadata.hasPendingWrites) return;
+
+        const d = snap.data() || {};
+        isApplyingCloudSync = true;
+        let needsRender = false;
+        let pushedLocalMerge = false;
+        try {
+          if (d.customStocksJson) {
+            try {
+              const cloudStocks = JSON.parse(d.customStocksJson);
+              const beforeLocalCount = COMPANIES_DATA.filter(x => x.isCustomLive).length;
+              const mergedChanged = mergeCustomStocksList(cloudStocks);
+              if (mergedChanged) {
+                saveCustomStocks(true);
+                needsRender = true;
+              }
+              // If local device also had extra live stocks not yet in cloudStocks, push merged list back
+              if (Array.isArray(cloudStocks) && beforeLocalCount > 0) {
+                const cloudTickers = new Set(cloudStocks.map(x => x && x.ticker));
+                const hasLocalExtra = COMPANIES_DATA.some(x => x.isCustomLive && !cloudTickers.has(x.ticker));
+                if (hasLocalExtra) pushedLocalMerge = true;
+              }
+            } catch (e) {}
+          }
+
+          if (typeof d.geminiKey === 'string') {
+            const curLocalGem = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+            if (d.geminiKey) {
+              if (d.geminiKey !== curLocalGem) {
+                localStorage.setItem(GEMINI_KEY_STORAGE, d.geminiKey);
+                const gInp = document.getElementById('geminiKeyInput');
+                if (gInp) gInp.value = d.geminiKey;
+                updateEngineBadge();
+              }
+            } else if (curLocalGem) {
+              pushedLocalMerge = true;
+            }
+          }
+
+          if (d.sectorFilter && d.sectorFilter !== currentSector) {
+            setSectorFilter(d.sectorFilter);
+            needsRender = false; // setSectorFilter already renders
+          }
+
+          const sortEl = document.getElementById('sortSelect');
+          if (d.sortBy && sortEl && sortEl.value !== d.sortBy) {
+            sortEl.value = d.sortBy;
+            needsRender = true;
+          }
+
+          const searchEl = document.getElementById('searchInput');
+          if (typeof d.searchQuery === 'string' && searchEl && document.activeElement !== searchEl && searchEl.value !== d.searchQuery) {
+            searchEl.value = d.searchQuery;
+            const clr = document.getElementById('btn-clear-search');
+            if (clr) clr.classList.toggle('hidden', !d.searchQuery.trim());
+            needsRender = true;
+          }
+
+          if (d.viewMode && window.innerWidth >= 768 && d.viewMode !== currentView) {
+            switchView(d.viewMode);
+          }
+
+          if (needsRender) renderDashboard();
+        } finally {
+          isApplyingCloudSync = false;
+        }
+        if (pushedLocalMerge) scheduleCloudSyncPush({}, true);
+      }, () => {});
+    }
+
     function signOutUser(reasonMsg = '') {
+      stopUserCloudSync();
       clearInterval(heartbeatTimer);
       clearSessionStorageAll();
       if (firebaseAuth && firebaseAuth.currentUser) {
@@ -8094,12 +8298,14 @@ Return ONLY valid JSON (no markdown code fences) matching this exact schema with
       heartbeatTimer = setInterval(() => sendUsageHeartbeat(15, ''), 15000);
     }
 
-    // Track stock views + mark genuine user activity when opening Deep Dive Modal or searching
+    // Track stock views + mark genuine user activity + sync lastStock across PC & Android
     const _origOpenDetail = openDetail;
     openDetail = function(ticker) {
       touchActivity(true);
+      if (currentUser) currentUser.last_stock = String(ticker || '').slice(0, 32);
       _origOpenDetail(ticker);
       sendUsageHeartbeat(1, ticker);
+      scheduleCloudSyncPush({ lastStock: String(ticker || '').slice(0, 32) });
     };
 
     async function openAdminAnalytics() {
